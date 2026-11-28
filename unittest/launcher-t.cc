@@ -39,6 +39,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <climits>
@@ -668,6 +669,67 @@ TEST(MleLauncher, HiddenPathWalkAddsNoRuleForSymlinks) {
   EXPECT_EQ(r[hidden], "EACCES") << ready.info;
   EXPECT_EQ(r[link], "EACCES") << ready.info;
   EXPECT_EQ(r[target], "EACCES") << ready.info;
+}
+
+// Independent review C115: a hidden path two levels below a system directory. The walk goes down
+// to the hidden file's directory: the hidden file is refused, its sibling there and a file of
+// another subdirectory (allowed whole one level up) stay readable.
+TEST(MleLauncher, HiddenPathDeepBelowASystemDirectory) {
+  // Readable regular files of a directory, sorted.
+  const auto files_of = [](const std::string &dir) {
+    std::vector<std::string> out;
+    if (DIR *d = opendir(dir.c_str())) {
+      while (dirent *e = readdir(d)) {
+        const std::string p = dir + "/" + e->d_name;
+        struct stat st;
+        if (lstat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(p.c_str(), R_OK) == 0) out.push_back(p);
+      }
+      closedir(d);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+  };
+  // Real subdirectories of /usr/lib, but not the multiarch one: the test worker loads its
+  // libraries from there.
+  std::vector<std::string> dirs;
+  if (DIR *d = opendir("/usr/lib")) {
+    while (dirent *e = readdir(d)) {
+      const std::string name = e->d_name;
+      const std::string p = "/usr/lib/" + name;
+      struct stat st;
+      if (name != "." && name != ".." && name.find("linux-gnu") == std::string::npos && lstat(p.c_str(), &st) == 0 &&
+          S_ISDIR(st.st_mode))
+        dirs.push_back(p);
+    }
+    closedir(d);
+  }
+  std::sort(dirs.begin(), dirs.end());
+  // One subdirectory with two files (one hidden), another with one.
+  std::string hidden, sibling, other;
+  for (const std::string &d : dirs) {
+    const std::vector<std::string> f = files_of(d);
+    if (hidden.empty() && f.size() >= 2) {
+      hidden = f[0];
+      sibling = f[1];
+    } else if (other.empty() && !f.empty()) {
+      other = f[0];
+    }
+  }
+  if (hidden.empty() || other.empty()) GTEST_SKIP() << "no two subdirectories of /usr/lib with files";
+
+  ClassConfig c = test_class("t", {"read", hidden, sibling, other});
+  c.hidden_paths = {hidden};
+  auto l = start(config({c}));
+  ASSERT_NE(l, nullptr);
+  std::string error;
+  auto w = l->acquire("t", &error);
+  ASSERT_NE(w, nullptr) << error;
+  ReadyMsg ready;
+  ASSERT_TRUE(wait_ready(*w, &ready, &error)) << error;
+  auto r = parse_report(ready.info);
+  EXPECT_EQ(r[hidden], "EACCES") << ready.info;
+  EXPECT_EQ(r[sibling], "OK") << ready.info;
+  EXPECT_EQ(r[other], "OK") << ready.info;
 }
 
 // ---------------------------------------------------------------- cgroup

@@ -1522,12 +1522,24 @@ TEST(MleAssembler, Discard) {
   EXPECT_EQ(a.add(header(30, 150, false), data.data()), Assembler::Step::kError);
 }
 
+// Each bad chunk sequence is refused by the check it is about, named by its
+// error (independent review C111: with the arena-fill rule, cases that
+// started with a short chunk failed on that rule and tested nothing else).
 TEST(MleAssembler, BadChunksAreRejected) {
   const std::string data(100, 'x');
   struct Case {
     const char *what;
     std::vector<MessageHeader> chunks;
+    const char *error;
   };
+  const char *kArena = "chunk larger than the arena";
+  const char *kTooLarge = "message too large";
+  const char *kLargerThanMessage = "chunk larger than the message";
+  const char *kNotContinued = "chunk does not continue the message";
+  const char *kExceeds = "chunks exceed the message length";
+  const char *kNotFull = "a chunk before the last does not fill the arena";
+  const char *kMoreAfterLast = "more chunks announced after the last byte";
+  const char *kTruncated = "message truncated";
   MessageHeader other_op = header(36, 100, false, uint32_t(wire::Op::kSql));
   MessageHeader other_seq = header(36, 100, false);
   other_seq.call_seq = 78;
@@ -1536,31 +1548,49 @@ TEST(MleAssembler, BadChunksAreRejected) {
   MessageHeader other_status = header(36, 100, false);
   other_status.status = 1;
   MessageHeader other_total = header(36, 101, false);
+  MessageHeader other_tainted = header(36, 100, false);
+  other_tainted.flags |= wire::kTainted;
   const std::vector<Case> cases = {
-      {"chunk larger than the arena", {header(65, 65, false)}},
-      {"message too large", {header(64, 1001, true)}},
-      {"chunk larger than the message", {header(20, 10, false)}},
-      {"short single chunk", {header(5, 10, false)}},
-      {"a whole message with more", {header(64, 64, true)}},
-      {"empty chunk with more", {header(0, 10, true)}},
-      {"a chunk before the last that is not full", {header(10, 100, true)}},
-      {"overrun", {header(64, 100, true), header(37, 100, false)}},
-      {"truncated", {header(64, 100, true), header(35, 100, false)}},
-      {"empty last chunk", {header(64, 100, true), header(0, 100, false)}},
+      {"chunk larger than the arena", {header(65, 65, false)}, kArena},
+      {"message too large", {header(64, 1001, true)}, kTooLarge},
+      {"chunk larger than the message", {header(20, 10, false)},
+       kLargerThanMessage},
+      {"short single chunk", {header(5, 10, false)}, kTruncated},
+      {"a whole message with more", {header(64, 64, true)}, kMoreAfterLast},
+      {"empty chunk with more", {header(0, 10, true)}, kNotFull},
+      {"a chunk before the last that is not full", {header(10, 100, true)},
+       kNotFull},
+      {"a second chunk before the last that is not full",
+       {header(64, 200, true), header(10, 200, true)}, kNotFull},
+      {"overrun", {header(64, 100, true), header(37, 100, false)}, kExceeds},
+      {"overrun with more", {header(64, 100, true), header(64, 100, true)},
+       kExceeds},
+      {"truncated", {header(64, 100, true), header(35, 100, false)},
+       kTruncated},
+      {"empty last chunk", {header(64, 100, true), header(0, 100, false)},
+       kTruncated},
       {"more after the last byte",
-       {header(64, 128, true), header(64, 128, true)}},
-      {"op changes", {header(64, 100, true), other_op}},
-      {"status changes", {header(64, 100, true), other_status}},
-      {"call_seq changes", {header(64, 100, true), other_seq}},
-      {"depth changes", {header(64, 100, true), other_depth}},
-      {"total changes", {header(64, 100, true), other_total}},
+       {header(64, 128, true), header(64, 128, true)}, kMoreAfterLast},
+      {"op changes", {header(64, 100, true), other_op}, kNotContinued},
+      {"status changes", {header(64, 100, true), other_status}, kNotContinued},
+      {"call_seq changes", {header(64, 100, true), other_seq}, kNotContinued},
+      {"depth changes", {header(64, 100, true), other_depth}, kNotContinued},
+      {"total changes", {header(64, 100, true), other_total}, kNotContinued},
+      {"tainted changes", {header(64, 100, true), other_tainted},
+       kNotContinued},
   };
   for (const Case &c : cases) {
     Assembler a(64, 1000);
     Assembler::Step step = Assembler::Step::kNeedMore;
-    for (const MessageHeader &h : c.chunks) step = a.add(h, data.data());
+    size_t n = 0;
+    for (const MessageHeader &h : c.chunks) {
+      step = a.add(h, data.data());
+      if (++n < c.chunks.size())
+        ASSERT_EQ(step, Assembler::Step::kNeedMore)
+            << c.what << ": " << a.error();
+    }
     EXPECT_EQ(step, Assembler::Step::kError) << c.what;
-    EXPECT_FALSE(a.error().empty()) << c.what;
+    EXPECT_EQ(a.error(), c.error) << c.what;
     // An assembler in error stays in error.
     EXPECT_EQ(a.add(header(1, 1, false), "x"), Assembler::Step::kError);
   }

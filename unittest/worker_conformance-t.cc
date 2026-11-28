@@ -971,6 +971,46 @@ TEST_P(WorkerConformance, LibraryTheWorkerCannotHold) {
   EXPECT_EQ(*res.ret, Value::i64(7));
 }
 
+TEST_P(WorkerConformance, LibraryAskedOncePerEpoch) {
+  // Independent review C164, §9.10 (freshness): a routine costs no LIBRARY message while the epoch
+  // stands, however often it runs; a new epoch makes it ask once more (with the version it holds,
+  // answered UNCHANGED).
+  const std::string lang = GetParam().language;
+  const std::string body = lang == "java" ? "package lib; public final class Lib { public static int f() { return 7; } }"
+                           : lang == "js" ? "export function f() { return 7 }"
+                                          : "def f():\n    return 7\n";
+  int asked = 0;
+  host->hooks.on_library = [&](const LibraryMsg &q, LibraryResultMsg *r) {
+    asked++;
+    r->language = lang;
+    r->version = 1;
+    if (q.known_version == 1) {
+      r->status = wire::LibraryStatus::kUnchanged;
+    } else {
+      r->status = wire::LibraryStatus::kBody;
+      r->body = body;
+    }
+  };
+  PrepareMsg p;
+  p.routine_id = 1;
+  p.language = lang;
+  p.name = "uses_lib";
+  p.source = kBodies.at("uses_lib").of(lang);
+  p.returns = kBigint;
+  p.imports = {{"test", "lib", ""}};
+  ResultMsg res;
+  ASSERT_EQ(host->prepare(p, &res), 0u) << error_of(res);
+  for (const int expected : {1, 2}) {
+    for (int i = 0; i < 3; i++) {
+      ASSERT_EQ(host->call(1, {}, &res), 0u) << error_of(res);
+      EXPECT_EQ(*res.ret, Value::i64(7));
+    }
+    EXPECT_EQ(asked, expected) << "epoch " << host->epoch;
+    host->epoch++;
+  }
+  host->hooks.on_library = nullptr;
+}
+
 TEST_P(WorkerConformance, NestingToTheLimit) {
   // K7, §8.1, §10: PREPARE and DROP served while the worker waits for SQL; calls nested to the depth
   // limit; a statement of an earlier request fails in guest code without anything being sent.

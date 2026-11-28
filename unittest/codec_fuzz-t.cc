@@ -154,6 +154,12 @@ std::vector<std::string> seed_messages() {
   failed.message = "dup";
   failed.error_id = 1;
   add(failed);
+  // The three library messages are seeded too (independent review C99).
+  ParseLibraryMsg parse;
+  parse.language = "js";
+  parse.name = "lib";
+  parse.body = "export function f() { return 1; }";
+  add(parse);
   LibraryMsg library;
   library.schema = "db1";
   library.name = "lib";
@@ -165,6 +171,9 @@ std::vector<std::string> seed_messages() {
   body.body = "export const x = 1";
   body.version = 4;
   add(body);
+  LibraryResultMsg refused;
+  refused.message = "no such library";
+  add(refused);
   PrepareMsg prepare;
   prepare.language = "js";
   prepare.name = "f_routine";

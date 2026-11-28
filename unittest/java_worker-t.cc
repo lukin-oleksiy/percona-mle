@@ -203,6 +203,86 @@ TEST(MleJavaWorkerDiagnostics, ExtraOptionsAndTheDebugDirectory) {
   rmdir(dir.c_str());
 }
 
+TEST(MleJavaWorkerMemoryWatch, FullGcOnlyAboveTheMark) {
+  // Independent review C95: the memory watcher's last-resort full GC (MemoryWatch.check). A call
+  // grows the worker's native memory (FFM) to a fraction of mle.memoryMax and holds it. A young GC
+  // clears a weak reference to a young object; only a full GC clears one to an object in the old
+  // generation (it survived 20 young GCs). Below 85 % of the limit the watcher causes young GCs
+  // only; above it, one full GC as well; at a steady size it causes neither again. No cgroup: the
+  // limit is only the watcher's.
+  JvmClassOptions o;
+  o.name = "watch";
+  o.prewarm = "java";
+  o.heap = "256m";
+  o.memory_max = 1ULL << 30;
+  LauncherConfig c;
+  c.launcher_exe = MLE_LAUNCHER_EXE;
+  c.classes = {jvm_worker_class(build_layout(), o)};
+  std::string err;
+  auto l = Launcher::start(c, &err);
+  ASSERT_NE(l, nullptr) << err;
+  PrepareMsg p;
+  p.routine_id = 1;
+  p.language = "java";
+  p.entry = "Mw.f";
+  p.source =
+      "import java.lang.foreign.*; import java.lang.ref.WeakReference;\n"
+      "public class Mw {\n"
+      "  static volatile Object sink, keep;\n"
+      "  static long rss() throws Exception {\n"
+      "    for (String l : java.nio.file.Files.readAllLines(java.nio.file.Path.of(\"/proc/self/status\")))\n"
+      "      if (l.startsWith(\"VmRSS:\")) return Long.parseLong(l.replaceAll(\"[^0-9]\", \"\")) * 1024;\n"
+      "    throw new IllegalStateException(\"no VmRSS\");\n"
+      "  }\n"
+      "  static void youngGc() {\n"
+      "    WeakReference<Object> p = new WeakReference<>(new Object());\n"
+      "    while (p.get() != null) sink = new byte[1 << 16];\n"
+      "    sink = null;\n"
+      "  }\n"
+      "  static WeakReference<Object> tenured() {\n"
+      "    Object o = new Object();\n"
+      "    keep = o;\n"
+      "    for (int i = 0; i < 20; i++) youngGc();\n"
+      "    keep = null;\n"
+      "    return new WeakReference<>(o);\n"
+      "  }\n"
+      "  static boolean cleared(WeakReference<Object> r, long ms) throws Exception {\n"
+      "    for (long end = System.nanoTime() + ms * 1000000; r.get() != null && System.nanoTime() < end; )\n"
+      "      Thread.sleep(1);\n"
+      "    return r.get() == null;\n"
+      "  }\n"
+      "  public static String f(Double fraction) throws Exception {\n"
+      "    long limit = Long.getLong(\"mle.memoryMax\");\n"
+      "    WeakReference<Object> old = tenured();\n"
+      "    WeakReference<Object> young = new WeakReference<>(new Object());\n"
+      "    try (Arena a = Arena.ofConfined()) {\n"
+      "      a.allocate((long) (limit * fraction) - rss(), 4096).fill((byte) 1);\n"
+      "      String out = \"young \" + cleared(young, 10000);\n"
+      "      Thread.sleep(100);  // a full GC follows the young one in the same check\n"
+      "      out += \", full \" + (old.get() == null);\n"
+      "      old = tenured();\n"
+      "      young = new WeakReference<>(new Object());\n"
+      "      Thread.sleep(300);\n"
+      "      return out + \", again \" + (young.get() == null || old.get() == null);\n"
+      "    }\n"
+      "  }\n"
+      "}\n";
+  p.params = {{"p1", wire::ParamMode::kIn, type_of(Tag::kF64)}};
+  p.returns = type_of(Tag::kString);
+  for (const auto &[fraction, expected] : {std::pair{0.6, "young true, full false, again false"},
+                                           std::pair{0.95, "young true, full true, again false"}}) {
+    auto w = l->acquire("watch", &err);
+    ASSERT_NE(w, nullptr) << err;
+    TestHost h(std::move(w));
+    ReadyMsg ready;
+    ASSERT_TRUE(h.wait_ready(&ready, &err)) << err;
+    ResultMsg res;
+    ASSERT_EQ(h.prepare(p, &res), 0u) << error_of(res);
+    ASSERT_EQ(h.call(1, {Value::f64(fraction)}, &res), 0u) << error_of(res);
+    EXPECT_EQ(res.ret->as_text(), expected) << "at " << fraction << " of the limit";
+  }
+}
+
 TEST_F(MleJavaWorker, AddTwoLongs) {
   ResultMsg res;
   ASSERT_EQ(prepare(*s_host, 1, "Calc.add",
