@@ -14,7 +14,7 @@ Active
 # The pool fills: one JVM worker with Java, JavaScript and Python.
 # System variables (paths differ per build).
 SHOW GLOBAL VARIABLES WHERE Variable_name LIKE 'mle.%'
-  AND Variable_name NOT IN ('mle.dir', 'mle.java_home', 'mle.debug_test_worker');
+  AND Variable_name NOT IN ('mle.dir', 'mle.java_home', 'mle.debug_test_worker', 'mle.debug_no_use_cursor');
 Variable_name	Value
 mle.cgroup_base	AUTO
 mle.console	OFF

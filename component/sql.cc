@@ -794,7 +794,8 @@ my_h_statement new_statement(bool to_client, size_t capacity,
                              bool prepared = false, bool *buffered = nullptr) {
   my_h_statement h = nullptr;
   if (mysql_service_mysql_stmt_factory->init(&h)) return nullptr;
-  if (prepared && !to_client && set_attribute(h, "use_cursor", false)) {
+  // mle.debug_no_use_cursor: as if the server refused it (tests, C110).
+  if (prepared && !to_client && (debug_no_use_cursor() || set_attribute(h, "use_cursor", false))) {
     capacity = sql_row_max();
     if (buffered != nullptr) *buffered = false;
   }

@@ -1,0 +1,149 @@
+#
+# component_mle: prepared statements on a server without the statement
+# service's "use_cursor" attribute (independent review C110). The rows of
+# such a statement come through a cursor, one by one, each up to
+# mle.sql_row_max, with no total known in advance (new_statement in
+# component/sql.cc, *buffered = false). Both servers MLE supports have the
+# attribute; the debug switch mle.debug_no_use_cursor makes MLE act as if
+# the server refused it.
+#
+INSTALL COMPONENT "file://component_mle";
+GRANT CREATE_JAVASCRIPT_ROUTINE, CREATE_JS_ROUTINE, CREATE_PYTHON_ROUTINE, CREATE_CPYTHON_ROUTINE,
+CREATE_JAVA_ROUTINE ON *.* TO root@localhost;
+# MLE sessions block UNINSTALL until they disconnect: work in con1.
+SET SESSION cte_max_recursion_depth = 100000;
+CREATE PROCEDURE big_param(OUT r TEXT) LANGUAGE JAVA AS $$
+long id = MleSql.newStatementId();
+MleSql.Reply x = MleSql.execute(id,
+"WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < ?) " +
+"SELECT n, REPEAT('x', 100) FROM c", new Object[] {50000}, false, 0);
+long rows = x.rows().size(), sum = 0;
+for (Object[] row : x.rows()) sum += (Long) row[0];
+while (x.moreRows()) {
+x = MleSql.fetch(id, 0);
+rows += x.rows().size();
+for (Object[] row : x.rows()) sum += (Long) row[0];
+}
+r[0] = "rows=" + rows + " sum=" + sum;
+$$;
+#
+# 1. Without the switch a prepared result is buffered whole, within
+#    mle.sql_result_max; with it, rows are fetched through the cursor and
+#    only mle.sql_row_max applies to each, so the same call succeeds.
+#
+SELECT @@mle.debug_no_use_cursor;
+@@mle.debug_no_use_cursor
+0
+SET GLOBAL mle.sql_result_max = 100000;
+CALL big_param(@r);
+ERROR HY000: Result size limit exceeded.
+SET GLOBAL mle.debug_no_use_cursor = ON;
+CALL big_param(@r);
+SELECT @r;
+@r
+rows=50000 sum=1250025000
+SET GLOBAL mle.sql_result_max = DEFAULT;
+#
+# 2. The total is not known in advance. Warnings: none. Through a cursor the
+#    server's statement service reports no warnings, neither after the
+#    execution nor after a fetch (checked 28 Nov 2026 on 26.10), so the
+#    30000 a buffered result has (max_error_count of them, sql_core) do not
+#    reach the routine. A limitation of the server's cursor path; if the
+#    server starts to report them, this result changes.
+#
+CREATE PROCEDURE warn_rows(OUT r TEXT) LANGUAGE JAVA AS $$
+long id = MleSql.newStatementId();
+MleSql.Reply x = MleSql.execute(id,
+"WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < ?) " +
+"SELECT n, CAST(CONCAT(n, 'x') AS SIGNED) FROM c", new Object[] {30000}, false, 0);
+long rows = x.rows().size(), between = 0, chunks = 1;
+boolean totalKnown = x.totalRows() >= 0;
+int first = x.moreRows() ? x.warnings().size() : -1;
+while (x.moreRows()) {
+x = MleSql.fetch(id, 0);
+rows += x.rows().size();
+chunks++;
+if (x.moreRows()) between += x.warnings().size();
+}
+r[0] = "rows=" + rows + " total_known=" + totalKnown + " chunks_more_than_1=" + (chunks > 1) +
+" first_chunk=" + first + " between=" + between + " last=" + x.warnings().size();
+$$;
+CALL warn_rows(@r);
+SELECT @r;
+@r
+rows=30000 total_known=false chunks_more_than_1=true first_chunk=0 between=0 last=0
+#
+# 3. A row larger than mle.sql_row_max is refused; within it, it comes.
+#
+CREATE PROCEDURE huge_row(OUT r TEXT) LANGUAGE JAVA AS $$
+long id = MleSql.newStatementId();
+MleSql.Reply x = MleSql.execute(id,
+"WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 200) " +
+"SELECT n, IF(n = ?, REPEAT('y', 3000000), 'small') FROM c", new Object[] {3}, false, 0);
+long rows = 0, chars = 0;
+while (true) {
+for (Object[] row : x.rows()) {
+rows++;
+chars += ((String) row[1]).length();
+}
+if (!x.moreRows()) break;
+x = MleSql.fetch(id, 0);
+}
+r[0] = "rows=" + rows + " chars=" + chars;
+$$;
+CALL huge_row(@r);
+SELECT @r;
+@r
+rows=200 chars=3000995
+SET GLOBAL mle.sql_row_max = 1048576;
+CALL huge_row(@r);
+ERROR HY000: Result size limit exceeded.
+SET GLOBAL mle.sql_row_max = DEFAULT;
+#
+# 4. Each worker reads a prepared result without a total: GraalJS, V8,
+#    GraalPy, CPython (Java above).
+#
+CREATE PROCEDURE js_sum(IN k INT, OUT s BIGINT) LANGUAGE JAVASCRIPT AS $$
+let st = session.prepare("WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < ?) SELECT n FROM c");
+st.bind(k);
+let res = st.execute(), row;
+s = 0;
+while ((row = res.fetchOne())) s += row.toArray()[0];
+st.deallocate();
+$$;
+CREATE PROCEDURE v8_sum(IN k INT, OUT s BIGINT) LANGUAGE JS AS $$
+let st = session.prepare("WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < ?) SELECT n FROM c");
+st.bind(k);
+let res = st.execute(), row;
+s = 0;
+while ((row = res.fetchOne())) s += row.toArray()[0];
+st.deallocate();
+$$;
+CREATE PROCEDURE py_sum(IN k INT, OUT s BIGINT) LANGUAGE PYTHON AS $$ s = sum(r.to_array()[0] for r in session.prepare("WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < ?) SELECT n FROM c").bind(k).execute().fetch_all()) $$;
+CREATE PROCEDURE cpy_sum(IN k INT, OUT s BIGINT) LANGUAGE CPYTHON AS $$ s = sum(r.to_array()[0] for r in session.prepare("WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < ?) SELECT n FROM c").bind(k).execute().fetch_all()) $$;
+CALL js_sum(3000, @js);
+CALL v8_sum(3000, @v8);
+CALL py_sum(3000, @py);
+CALL cpy_sum(3000, @cpy);
+SELECT @js, @v8, @py, @cpy;
+@js	@v8	@py	@cpy
+4501500	4501500	4501500	4501500
+SET GLOBAL mle.debug_no_use_cursor = OFF;
+# The same with the attribute.
+CALL js_sum(3000, @js);
+CALL v8_sum(3000, @v8);
+CALL py_sum(3000, @py);
+CALL cpy_sum(3000, @cpy);
+SELECT @js, @v8, @py, @cpy;
+@js	@v8	@py	@cpy
+4501500	4501500	4501500	4501500
+DROP PROCEDURE js_sum;
+DROP PROCEDURE v8_sum;
+DROP PROCEDURE py_sum;
+DROP PROCEDURE cpy_sum;
+DROP PROCEDURE big_param;
+DROP PROCEDURE warn_rows;
+DROP PROCEDURE huge_row;
+REVOKE CREATE_JAVASCRIPT_ROUTINE, CREATE_JS_ROUTINE, CREATE_PYTHON_ROUTINE, CREATE_CPYTHON_ROUTINE,
+CREATE_JAVA_ROUTINE ON *.* FROM root@localhost;
+UNINSTALL COMPONENT "file://component_mle";

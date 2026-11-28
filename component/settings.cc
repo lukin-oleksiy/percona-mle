@@ -97,6 +97,9 @@ char *g_pool_prewarm = nullptr;
 #ifndef NDEBUG
 /** mle.debug_test_worker (debug builds, read-only): the language TEST. */
 bool g_debug_test_worker = false;
+/** mle.debug_no_use_cursor (debug builds): prepared statements as on a server
+    without the "use_cursor" attribute (independent review C110). */
+bool g_debug_no_use_cursor = false;
 #endif
 
 std::atomic<unsigned> g_language_bits{kAllLanguages};
@@ -310,7 +313,8 @@ Registered g_registered[] = {
     {"worker_cache_size", false}, {"worker_cache_timeout", false},
     {"package_dir", false}, {"pool_prewarm", false},
     {"vector_threads", false}, {"idle_trim_ms", false}, {"console", false},
-    {"malloc_mmap_threshold", false}, {"debug_test_worker", false}};
+    {"malloc_mmap_threshold", false}, {"debug_test_worker", false},
+    {"debug_no_use_cursor", false}};
 
 /** mle.console (session): OFF, or WARNINGS (exp note 39). */
 const char *g_console_values[] = {"OFF", "WARNINGS", nullptr};
@@ -672,6 +676,17 @@ bool register_settings() {
           nullptr, nullptr, &test_worker, &g_debug_test_worker))
     return true;
   }
+  {
+  BOOL_CHECK_ARG(bool) no_use_cursor;
+  no_use_cursor.def_val = false;
+  if (reg("debug_no_use_cursor", PLUGIN_VAR_BOOL,
+          "Debug builds: prepared statements of routines do not ask the "
+          "server for the \"use_cursor\" attribute, as on a server without "
+          "it: rows are fetched through a cursor, each up to "
+          "mle.sql_row_max. For the tests of that path.",
+          nullptr, nullptr, &no_use_cursor, &g_debug_no_use_cursor))
+    return true;
+  }
 #endif
 
   STR_CHECK_ARG(languages) languages;
@@ -792,6 +807,14 @@ unsigned enabled_languages() {
 bool test_worker_enabled() {
 #ifndef NDEBUG
   return g_debug_test_worker;
+#else
+  return false;
+#endif
+}
+
+bool debug_no_use_cursor() {
+#ifndef NDEBUG
+  return g_debug_no_use_cursor;
 #else
   return false;
 #endif

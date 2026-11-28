@@ -17,9 +17,9 @@ SELECT VARIABLE_VALUE AS mle_status FROM performance_schema.global_status
 --source ../include/wait_for_pool.inc
 
 --echo # System variables (paths differ per build).
-# mle.debug_test_worker exists in debug builds only (design note 66).
+# mle.debug_test_worker and mle.debug_no_use_cursor exist in debug builds only (design note 66).
 SHOW GLOBAL VARIABLES WHERE Variable_name LIKE 'mle.%'
-  AND Variable_name NOT IN ('mle.dir', 'mle.java_home', 'mle.debug_test_worker');
+  AND Variable_name NOT IN ('mle.dir', 'mle.java_home', 'mle.debug_test_worker', 'mle.debug_no_use_cursor');
 # Defaults: <plugin dir>/mle; empty, i.e. <mle.dir>/jdk (package percona-mle-jdk;
 # in a build tree a link to the build's JDK).
 SELECT @@mle.dir = CONCAT(TRIM(TRAILING '/' FROM @@plugin_dir), '/mle') AS default_dir,

@@ -163,6 +163,9 @@ uint64_t timing_generation();
     mle.sql_statements_max, mle.sql_chunk_rows. */
 size_t sql_result_max();
 size_t sql_row_max();
+/** mle.debug_no_use_cursor (debug builds; false otherwise): prepared
+    statements without the "use_cursor" attribute (new_statement, sql.cc). */
+bool debug_no_use_cursor();
 size_t sql_statements_max();
 /** mle.sql_statement_cache: the most kept statements per request (0: none). */
 size_t sql_statement_cache();
