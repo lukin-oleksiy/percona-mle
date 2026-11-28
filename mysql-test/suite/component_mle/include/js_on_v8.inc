@@ -15,9 +15,12 @@ my $t = js_on_v8(<$in>, $ENV{MLE_V8_TEST});
 close $in;
 # Relative includes of the original resolve from the suite's t/ directory.
 $t =~ s{--source \.\./include/}{--source $ENV{MLE_SUITE_DIR}/include/}g;
+# The file removes itself first: a skip in the test (have_debug.inc on a release server) ends it
+# before a --remove_file after it, and check-testcase would find the file left behind. mysqltest
+# reads on from the open file.
+$t = "--remove_file \$MYSQLTEST_VARDIR/tmp/v8_test.inc\n" . $t;
 open(my $out, '>', "$ENV{MYSQLTEST_VARDIR}/tmp/v8_test.inc") or die "js_on_v8: $!";
 print $out $t;
 close $out;
 EOF
 --source $MYSQLTEST_VARDIR/tmp/v8_test.inc
---remove_file $MYSQLTEST_VARDIR/tmp/v8_test.inc
