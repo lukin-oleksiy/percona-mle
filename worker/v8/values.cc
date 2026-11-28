@@ -382,6 +382,12 @@ std::string ParamType::sql_name() const {
   return kTagNames[static_cast<uint8_t>(tag)];
 }
 
+std::string ParamType::shown_name() const {
+  const bool integer = type_name == "TINYINT" || type_name == "SMALLINT" || type_name == "MEDIUMINT" ||
+                       type_name == "INT" || type_name == "BIGINT";
+  return integer && is_unsigned ? type_name + " UNSIGNED" : sql_name();
+}
+
 // ------------------------------------------------------------ time zones
 
 bool Options::set_zone(std::string_view text) {
@@ -756,7 +762,7 @@ Local<Value> Values::value(Reader &r, const ParamType &t, bool argument) {
 // ------------------------------------------------------------ from JavaScript
 
 void Values::cannot(Local<Value> v, const ParamType &t) {
-  throw ConversionError{"Cannot convert value '" + str(v) + "' to " + t.sql_name() + " from MLE"};
+  throw ConversionError{"Cannot convert value '" + str(v) + "' to " + t.shown_name() + " from MLE"};
 }
 
 namespace {

@@ -166,6 +166,14 @@ class ParamType:
     def sql_name(self):
         return self.name or (TAG_NAMES[self.tag] if self.tag < len(TAG_NAMES) else '?')
 
+    def shown_name(self):
+        """The type as an error message names it: an unsigned integer type with UNSIGNED."""
+        return self.name + ' UNSIGNED' if self.unsigned and self.name in INT_BITS else self.sql_name()
+
+
+# Bits of a SQL integer type (ParamType.name).
+INT_BITS = {'TINYINT': 8, 'SMALLINT': 16, 'MEDIUMINT': 24, 'INT': 32, 'BIGINT': 64}
+
 
 class Reader:
     """Reads a message of the host with the checks of §1: lengths against the bytes it has, and the
@@ -373,12 +381,14 @@ class Writer:
             unsigned = t.unsigned or tag == T_U64
             if type(v) is not int:
                 v = _integral(v, t)
+            # The declared width (B.5: a number outside the declared type is MLE-Type).
+            bits = INT_BITS.get(t.name, 64)
             if unsigned:
-                if not 0 <= v < 2 ** 64:
+                if not 0 <= v < 1 << bits:
                     raise _range(v, t)
                 b += _P_TAG_U64(T_U64, v)
             else:
-                if not -2 ** 63 <= v < 2 ** 63:
+                if not -(1 << (bits - 1)) <= v < 1 << (bits - 1):
                     raise _range(v, t)
                 b += _P_TAG_I64(T_I64, v)
         elif tag == T_F64:
@@ -474,11 +484,11 @@ def _cannot(v, t):
     shown = repr(v) if isinstance(v, (str, int, float, bytes)) else type(v).__name__
     if len(shown) > 60:
         shown = shown[:57] + '...'
-    return ConversionError('cannot convert %s to %s' % (shown, t.sql_name()))
+    return ConversionError('cannot convert %s to %s' % (shown, t.shown_name()))
 
 
 def _range(v, t):
-    return ConversionError('value %s is out of range for %s' % (v, t.sql_name()))
+    return ConversionError('value %s is out of range for %s' % (v, t.shown_name()))
 
 
 def _integral(v, t):

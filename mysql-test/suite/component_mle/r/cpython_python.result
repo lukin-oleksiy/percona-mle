@@ -114,7 +114,14 @@ py_print()
 SELECT py_err(1);
 ERROR HY000: Python> ZeroDivisionError: division by zero (py_err, line 3, in helper)
 SELECT py_range(-1);
-ERROR HY000: MLE-Type> value -1 is out of range for BIGINT in 'py_range(-1)'
+ERROR HY000: MLE-Type> value -1 is out of range for BIGINT UNSIGNED in 'py_range(-1)'
+SELECT py_tiny(255), py_stiny(-128), py_stiny(127);
+py_tiny(255)	py_stiny(-128)	py_stiny(127)
+255	-128	127
+SELECT py_tiny(256);
+ERROR HY000: MLE-Type> value 256 is out of range for TINYINT UNSIGNED in 'py_tiny(256)'
+SELECT py_stiny(-129);
+ERROR HY000: MLE-Type> value -129 is out of range for TINYINT in 'py_stiny(-129)'
 # A date Python cannot hold (a zero date) is None (Appendix B.4).
 SET @old_mode = @@sql_mode;
 SET sql_mode = '';
@@ -237,6 +244,8 @@ DROP FUNCTION py_thread;
 DROP FUNCTION py_print;
 DROP FUNCTION py_err;
 DROP FUNCTION py_range;
+DROP FUNCTION py_tiny;
+DROP FUNCTION py_stiny;
 DROP FUNCTION py_loop;
 DROP PROCEDURE py_loop_running;
 DROP FUNCTION py_nap;

@@ -342,18 +342,12 @@ final class JsOracle {
       shown = String.valueOf(v);
     }
     return new Values.ConversionException(
-        "Cannot convert value '" + shown + "' to " + t.sqlName() + " from MLE");
+        "Cannot convert value '" + shown + "' to " + t.shownName() + " from MLE");
   }
 
   /** Integer range of a SQL integer type: {min, max}. */
   private static BigInteger[] range(Values.ParamType t) {
-    int bits = switch (t.typeName()) {
-      case "TINYINT" -> 8;
-      case "SMALLINT" -> 16;
-      case "MEDIUMINT" -> 24;
-      case "INT" -> 32;
-      default -> 64;
-    };
+    int bits = t.intBits() != 0 ? t.intBits() : 64;
     if (t.unsigned() || t.tag() == Wire.T_U64)
       return new BigInteger[] {BigInteger.ZERO, BigInteger.ONE.shiftLeft(bits).subtract(BigInteger.ONE)};
     return new BigInteger[] {BigInteger.ONE.shiftLeft(bits - 1).negate(),

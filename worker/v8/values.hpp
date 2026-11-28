@@ -68,6 +68,8 @@ struct ParamType {
   static ParamType read(Reader &r);
   /** The name in messages: the SQL type name, else the tag's (Wire.TAG_NAMES). */
   std::string sql_name() const;
+  /** The type as an error message names it: an unsigned integer type with UNSIGNED. */
+  std::string shown_name() const;
   bool is(std::string_view name) const { return type_name == name; }
 };
 

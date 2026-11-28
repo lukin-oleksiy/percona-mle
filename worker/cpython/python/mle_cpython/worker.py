@@ -439,7 +439,7 @@ class Dispatcher:
             code = getattr(fn, '__mle_code__', None)
             _mlewire.register(rid, routine, fn, code, base if code is not None else None, len(params),
                               -1 if ret is None else ret.tag, False if ret is None else ret.unsigned,
-                              routine.vector_params)
+                              64 if ret is None else wire.INT_BITS.get(ret.name, 64), routine.vector_params)
         self.routines[rid] = routine
         return findings
 

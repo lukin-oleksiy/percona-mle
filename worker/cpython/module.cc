@@ -201,6 +201,7 @@ struct FastRoutine {
   uint32_t nparams = 0;
   int ret_tag = -1;  // -1: no return value
   bool ret_unsigned = false;
+  int ret_bits = 64;  // the declared integer width (TINYINT 8 ... INT 32), else 64
   bool vectors = false;  // VECTOR parameters: reused numpy arrays (the dispatcher's vector_arg)
 };
 
@@ -243,8 +244,9 @@ constexpr uint32_t kFastParams = 64;
 
 /** The routine's value as the declared type, for the common cases only (exact int, float, str or
     None as an integer, floating-point or string type); false: Python's writer handles it, with its
-    conversions and error messages. No guest code runs here. */
-bool put_value(Writer &wr, PyObject *v, w::Tag tag, bool is_unsigned) {
+    conversions and error messages (an integer outside the declared width of bits: B.5). No guest
+    code runs here. */
+bool put_value(Writer &wr, PyObject *v, w::Tag tag, bool is_unsigned, int bits) {
   if (v == Py_None) return wr.put(static_cast<uint8_t>(w::Tag::kNull));
   switch (tag) {
     case w::Tag::kI64:
@@ -256,6 +258,7 @@ bool put_value(Writer &wr, PyObject *v, w::Tag tag, bool is_unsigned) {
           PyErr_Clear();
           return false;
         }
+        if (bits < 64 && (u >> bits) != 0) return false;
         return wr.put(static_cast<uint8_t>(w::Tag::kU64)) && wr.put(static_cast<uint64_t>(u));
       }
       int overflow = 0;
@@ -264,6 +267,7 @@ bool put_value(Writer &wr, PyObject *v, w::Tag tag, bool is_unsigned) {
         PyErr_Clear();
         return false;
       }
+      if (bits < 64 && (x < -(1LL << (bits - 1)) || x >= (1LL << (bits - 1)))) return false;
       return wr.put(static_cast<uint8_t>(w::Tag::kI64)) && wr.put(static_cast<int64_t>(x));
     }
     case w::Tag::kF64:
@@ -306,7 +310,7 @@ bool put_value(Writer &wr, PyObject *v, w::Tag tag, bool is_unsigned) {
 uint32_t write_fast_result(const FastRoutine &f, PyObject *value) {
   Writer wr(Mailbox::arena());
   const bool ok = (f.ret_tag < 0 ? wr.put(uint8_t{0})
-                                 : wr.put(uint8_t{1}) && put_value(wr, value, static_cast<w::Tag>(f.ret_tag), f.ret_unsigned)) &&
+                                 : wr.put(uint8_t{1}) && put_value(wr, value, static_cast<w::Tag>(f.ret_tag), f.ret_unsigned, f.ret_bits)) &&
                   wr.put(uint32_t{0}) &&                         // no OUT parameters
                   wr.put(uint32_t{0}) && wr.put(uint32_t{0}) &&  // stdout, stderr
                   wr.put(uint8_t{0}) &&                          // console not cleared
@@ -489,13 +493,14 @@ Ref py_serve(PyObject *args) {
   }
 }
 
-/** register(id, routine, fn, code, base, nparams, ret_tag, unsigned, vectors) */
+/** register(id, routine, fn, code, base, nparams, ret_tag, unsigned, ret_bits, vectors) */
 Ref py_register(PyObject *args) {
   unsigned long long id;
   PyObject *routine, *fn, *code, *base;
   unsigned nparams;
-  int ret_tag, is_unsigned, vectors;
-  if (!PyArg_ParseTuple(args, "KOOOOIipp", &id, &routine, &fn, &code, &base, &nparams, &ret_tag, &is_unsigned, &vectors))
+  int ret_tag, is_unsigned, ret_bits, vectors;
+  if (!PyArg_ParseTuple(args, "KOOOOIipip", &id, &routine, &fn, &code, &base, &nparams, &ret_tag, &is_unsigned,
+                        &ret_bits, &vectors))
     throw PyErrorSet{};
   auto f = std::make_shared<FastRoutine>();
   if (code != Py_None) {
@@ -516,6 +521,11 @@ Ref py_register(PyObject *args) {
   f->nparams = nparams;
   f->ret_tag = ret_tag;
   f->ret_unsigned = is_unsigned != 0;
+  if (ret_bits < 1 || ret_bits > 64) {
+    PyErr_SetString(PyExc_ValueError, "register: ret_bits is 1 to 64");
+    throw PyErrorSet{};
+  }
+  f->ret_bits = ret_bits;
   f->vectors = vectors != 0;
   g_fast.insert_or_assign(id, std::move(f));
   return Ref::borrow(Py_None);
@@ -984,7 +994,7 @@ PyMethodDef kMethods[] = {
     {"arena_size", boundary<py_arena_size>, METH_NOARGS, "the arena's size"},
     {"protocol_failure", boundary<py_protocol_failure>, METH_VARARGS, "protocol_failure(text): end the process"},
     {"register", boundary<py_register>, METH_VARARGS,
-     "register(id, routine, fn, code, base, nparams, ret_tag, unsigned, vectors): a routine of the fast call path"},
+     "register(id, routine, fn, code, base, nparams, ret_tag, unsigned, ret_bits, vectors): a routine of the fast call path"},
     {"unregister", boundary<py_unregister>, METH_VARARGS, "unregister(id): drop a routine of the fast call path"},
     {"mark", boundary<py_mark>, METH_NOARGS, "the running call needs Python's tail"},
     {"printed", boundary<py_printed>, METH_NOARGS, "console output waits for a RESULT"},

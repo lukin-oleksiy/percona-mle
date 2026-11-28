@@ -305,7 +305,7 @@ TEST_F(V8Values, OracleRules) {
   // A Number below 2^64 is a BIGINT UNSIGNED; 2^64 is out of range.
   EXPECT_EQ(round_trip("1.8446744073709550e19", type(w::Tag::kU64, "BIGINT", true)), "18446744073709549568");
   EXPECT_EQ(message("2 ** 64", type(w::Tag::kU64, "BIGINT", true)),
-            "Cannot convert value '18446744073709552000' to BIGINT from MLE");
+            "Cannot convert value '18446744073709552000' to BIGINT UNSIGNED from MLE");
   // A BigInt as DOUBLE is cast; strings are decimal notation only.
   EXPECT_EQ(round_trip("2n ** 70n", type(w::Tag::kF64)), "1.1805916207174113e+21");
   EXPECT_THROW(written("10n ** 400n", type(w::Tag::kF64)), ConversionError);

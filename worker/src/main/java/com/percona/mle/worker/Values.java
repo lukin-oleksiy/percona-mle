@@ -70,6 +70,23 @@ final class Values {
       return tag <= Wire.MAX_TAG ? Wire.TAG_NAMES[tag] : "?";
     }
 
+    /** The type as an error message names it: an unsigned integer type with UNSIGNED. */
+    String shownName() {
+      return intBits() != 0 && unsigned ? typeName + " UNSIGNED" : sqlName();
+    }
+
+    /** Bits of a SQL integer type (TINYINT 8 ... BIGINT 64); 0 for any other type. */
+    int intBits() {
+      return switch (typeName) {
+        case "TINYINT" -> 8;
+        case "SMALLINT" -> 16;
+        case "MEDIUMINT" -> 24;
+        case "INT" -> 32;
+        case "BIGINT" -> 64;
+        default -> 0;
+      };
+    }
+
     boolean is(String name) {
       return typeName.equals(name);
     }
@@ -445,7 +462,7 @@ final class Values {
       };
     } catch (RuntimeException e) {
       ConversionException c = new ConversionException("cannot convert the routine's " + v.getClass().getName()
-          + " to " + t.sqlName() + ": " + e);
+          + " to " + t.shownName() + ": " + e);
       c.initCause(e);
       throw c;
     }
@@ -473,18 +490,25 @@ final class Values {
           case Byte y -> small = y;
           default -> isSmall = false;
         }
+        // The declared width (B.5: a number outside the declared type is MLE-Type, not left to the
+        // server's out-of-range error).
+        int bits = t.intBits();
         if (isSmall) {
           if (unsigned && small < 0 && !(bit && v instanceof Long)) throw range(v, t);
+          if (bits > 0 && bits < 64
+              && (unsigned ? small >>> bits != 0 : small >> (bits - 1) != 0 && small >> (bits - 1) != -1))
+            throw range(v, t);
           w.u8(unsigned ? Wire.T_U64 : Wire.T_I64);
           w.u64(small);
           return;
         }
         BigInteger b = toBigInteger(v, t);
+        int width = bits > 0 ? bits : 64;
         if (unsigned) {
-          if (b.signum() < 0 || b.bitLength() > 64) throw range(v, t);
+          if (b.signum() < 0 || b.bitLength() > width) throw range(v, t);
           w.u8(Wire.T_U64);
         } else {
-          if (b.bitLength() > 63) throw range(v, t);
+          if (b.bitLength() > width - 1) throw range(v, t);
           w.u8(Wire.T_I64);
         }
         w.u64(b.longValue());
@@ -562,11 +586,11 @@ final class Values {
   }
 
   private static ConversionException cannot(Object v, ParamType t) {
-    return new ConversionException("cannot convert " + v.getClass().getName() + " to " + t.sqlName());
+    return new ConversionException("cannot convert " + v.getClass().getName() + " to " + t.shownName());
   }
 
   private static ConversionException range(Object v, ParamType t) {
-    return new ConversionException("value " + v + " is out of range for " + t.sqlName());
+    return new ConversionException("value " + v + " is out of range for " + t.shownName());
   }
 
   private static Number toNumber(Object v, ParamType t) {

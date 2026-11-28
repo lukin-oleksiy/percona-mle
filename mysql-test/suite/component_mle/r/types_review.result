@@ -243,8 +243,8 @@ j_usum(4294967295, 4294967295) AS j;
 js	py	j
 8589934590	8589934590	8589934590
 #
-# 5. Unsigned results: the largest value fits; one more, or a negative
-#    number, is an MLE-Type error.
+# 5. Integer results: the largest value fits; one more, or a negative
+#    number for UNSIGNED, is an MLE-Type error in every language (B.5).
 #
 SELECT js_rtu(255), js_rsu(65535), js_riu(4294967295), js_rtu(0), js_riu(0);
 js_rtu(255)	js_rsu(65535)	js_riu(4294967295)	js_rtu(0)	js_riu(0)
@@ -256,35 +256,46 @@ SELECT j_rtu(255), j_rsu(65535), j_riu(4294967295), j_rtu(0), j_riu(0);
 j_rtu(255)	j_rsu(65535)	j_riu(4294967295)	j_rtu(0)	j_riu(0)
 255	65535	4294967295	0	0
 SELECT js_rtu(256);
-ERROR HY000: MLE-Type> Cannot convert value '256' to TINYINT from MLE in 'js_rtu(256)'
+ERROR HY000: MLE-Type> Cannot convert value '256' to TINYINT UNSIGNED from MLE in 'js_rtu(256)'
 SELECT js_rtu(-1);
-ERROR HY000: MLE-Type> Cannot convert value '-1' to TINYINT from MLE in 'js_rtu(-1)'
+ERROR HY000: MLE-Type> Cannot convert value '-1' to TINYINT UNSIGNED from MLE in 'js_rtu(-1)'
 SELECT js_rsu(65536);
-ERROR HY000: MLE-Type> Cannot convert value '65536' to SMALLINT from MLE in 'js_rsu(65536)'
+ERROR HY000: MLE-Type> Cannot convert value '65536' to SMALLINT UNSIGNED from MLE in 'js_rsu(65536)'
 SELECT js_riu(4294967296);
-ERROR HY000: MLE-Type> Cannot convert value '4294967296' to INT from MLE in 'js_riu(4294967296)'
+ERROR HY000: MLE-Type> Cannot convert value '4294967296' to INT UNSIGNED from MLE in 'js_riu(4294967296)'
 SELECT js_riu(-1);
-ERROR HY000: MLE-Type> Cannot convert value '-1' to INT from MLE in 'js_riu(-1)'
+ERROR HY000: MLE-Type> Cannot convert value '-1' to INT UNSIGNED from MLE in 'js_riu(-1)'
 SELECT py_rtu(256);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value 256 is out of range for TINYINT UNSIGNED in 'py_rtu(256)'
 SELECT py_rtu(-1);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value -1 is out of range for TINYINT UNSIGNED in 'py_rtu(-1)'
 SELECT py_rsu(65536);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value 65536 is out of range for SMALLINT UNSIGNED in 'py_rsu(65536)'
 SELECT py_riu(4294967296);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value 4294967296 is out of range for INT UNSIGNED in 'py_riu(4294967296)'
 SELECT py_riu(-1);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value -1 is out of range for INT UNSIGNED in 'py_riu(-1)'
 SELECT j_rtu(256);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value 256 is out of range for TINYINT UNSIGNED in 'j_rtu(256)'
 SELECT j_rtu(-1);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value -1 is out of range for TINYINT UNSIGNED in 'j_rtu(-1)'
 SELECT j_rsu(65536);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value 65536 is out of range for SMALLINT UNSIGNED in 'j_rsu(65536)'
 SELECT j_riu(4294967296);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value 4294967296 is out of range for INT UNSIGNED in 'j_riu(4294967296)'
 SELECT j_riu(-1);
-Got one of the listed errors
+ERROR HY000: MLE-Type> value -1 is out of range for INT UNSIGNED in 'j_riu(-1)'
+SELECT py_rt(127), py_rt(-128), j_rt(127), j_rt(-128);
+py_rt(127)	py_rt(-128)	j_rt(127)	j_rt(-128)
+127	-128	127	-128
+SELECT py_rt(128);
+ERROR HY000: MLE-Type> value 128 is out of range for TINYINT in 'py_rt(128)'
+SELECT py_rt(-129);
+ERROR HY000: MLE-Type> value -129 is out of range for TINYINT in 'py_rt(-129)'
+SELECT j_rt(128);
+ERROR HY000: MLE-Type> value 128 is out of range for TINYINT in 'j_rt(128)'
+SELECT j_rt(-129);
+ERROR HY000: MLE-Type> value -129 is out of range for TINYINT in 'j_rt(-129)'
 #
 # 6. Unsigned and TIMESTAMP OUT parameters. A TIMESTAMP goes back as an
 #    instant: 08:00 UTC is 13:30 in the session's zone.
@@ -348,6 +359,8 @@ DROP FUNCTION py_riu;
 DROP FUNCTION j_rtu;
 DROP FUNCTION j_rsu;
 DROP FUNCTION j_riu;
+DROP FUNCTION py_rt;
+DROP FUNCTION j_rt;
 DROP PROCEDURE js_outs;
 DROP PROCEDURE py_outs;
 DROP PROCEDURE j_outs;

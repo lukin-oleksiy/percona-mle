@@ -146,6 +146,8 @@ CREATE FUNCTION py_err(x INT) RETURNS INT LANGUAGE CPYTHON AS $$
     return helper(x)
 $$;
 CREATE FUNCTION py_range(x BIGINT) RETURNS BIGINT UNSIGNED LANGUAGE CPYTHON AS $$ return x $$;
+CREATE FUNCTION py_tiny(x BIGINT) RETURNS TINYINT UNSIGNED LANGUAGE CPYTHON AS $$ return x $$;
+CREATE FUNCTION py_stiny(x BIGINT) RETURNS TINYINT LANGUAGE CPYTHON AS $$ return x $$;
 CREATE FUNCTION py_loop() RETURNS INT LANGUAGE CPYTHON AS $$
     while True:
         pass
@@ -234,6 +236,12 @@ SELECT py_print();
 SELECT py_err(1);
 --error ER_LANGUAGE_COMPONENT
 SELECT py_range(-1);
+# The declared width, not only 64 bits (B.5).
+SELECT py_tiny(255), py_stiny(-128), py_stiny(127);
+--error ER_LANGUAGE_COMPONENT
+SELECT py_tiny(256);
+--error ER_LANGUAGE_COMPONENT
+SELECT py_stiny(-129);
 --echo # A date Python cannot hold (a zero date) is None (Appendix B.4).
 SET @old_mode = @@sql_mode;
 SET sql_mode = '';
@@ -372,6 +380,8 @@ DROP FUNCTION py_thread;
 DROP FUNCTION py_print;
 DROP FUNCTION py_err;
 DROP FUNCTION py_range;
+DROP FUNCTION py_tiny;
+DROP FUNCTION py_stiny;
 DROP FUNCTION py_loop;
 DROP PROCEDURE py_loop_running;
 DROP FUNCTION py_nap;
