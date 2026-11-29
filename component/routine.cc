@@ -448,24 +448,53 @@ bool describe(const TypeQuery &q, const std::string &what, ParamInfo *info) {
 
 // ------------------------------------------------------------- temporals
 
-/** "2024-01-02", "2024-01-02 03:04:05.123", "-838:59:59.5" */
+namespace {
+
+/** Decimal digits at p (one to nine) as a number; p moves past them. */
+bool digits(const char *&p, const char *end, unsigned *v) {
+  const char *start = p;
+  unsigned x = 0;
+  while (p < end && *p >= '0' && *p <= '9' && p - start < 9) x = x * 10 + unsigned(*p++ - '0');
+  *v = x;
+  return p != start;
+}
+
+bool expect(const char *&p, const char *end, char c) {
+  if (p == end || *p != c) return false;
+  p++;
+  return true;
+}
+
+}  // namespace
+
+/** The server's text of a DATE, DATETIME, TIMESTAMP or TIME argument: "2024-01-02",
+    "2024-01-02 03:04:05.123", "-838:59:59.5" (fraction to microseconds, more digits cut). Read by
+    hand, not by sscanf: a DATETIME argument took a quarter more than an INT one (C4, exp note 69 §7). */
 bool parse_temporal(Kind kind, const char *s, size_t n, mle::Temporal *t) {
-  std::string text(s, n);
+  const char *p = s, *const end = s + n;
   unsigned y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-  char frac[16] = "";
   if (kind == Kind::kTime) {
-    const char *p = text.c_str();
-    if (*p == '-') {
+    if (p != end && *p == '-') {
       t->negative = true;
       p++;
     }
-    if (sscanf(p, "%u:%u:%u.%15[0-9]", &h, &mi, &sec, frac) < 3) return false;
-  } else if (kind == Kind::kDate) {
-    if (sscanf(text.c_str(), "%u-%u-%u", &y, &mo, &d) != 3) return false;
-  } else {
-    if (sscanf(text.c_str(), "%u-%u-%u %u:%u:%u.%15[0-9]", &y, &mo, &d, &h,
-               &mi, &sec, frac) < 6)
+    if (!digits(p, end, &h) || !expect(p, end, ':') || !digits(p, end, &mi) || !expect(p, end, ':') ||
+        !digits(p, end, &sec))
       return false;
+  } else {
+    if (!digits(p, end, &y) || !expect(p, end, '-') || !digits(p, end, &mo) || !expect(p, end, '-') ||
+        !digits(p, end, &d))
+      return false;
+    if (kind != Kind::kDate &&
+        (!expect(p, end, ' ') || !digits(p, end, &h) || !expect(p, end, ':') || !digits(p, end, &mi) ||
+         !expect(p, end, ':') || !digits(p, end, &sec)))
+      return false;
+  }
+  uint32_t us = 0;
+  if (kind != Kind::kDate && expect(p, end, '.')) {
+    int k = 0;
+    for (; k < 6 && p != end && *p >= '0' && *p <= '9'; k++) us = us * 10 + uint32_t(*p++ - '0');
+    for (; k < 6; k++) us *= 10;
   }
   t->year = static_cast<uint16_t>(y);
   t->month = static_cast<uint8_t>(mo);
@@ -473,9 +502,7 @@ bool parse_temporal(Kind kind, const char *s, size_t n, mle::Temporal *t) {
   t->hour = h;
   t->minute = static_cast<uint8_t>(mi);
   t->second = static_cast<uint8_t>(sec);
-  std::string f = frac;
-  f.resize(6, '0');
-  t->microsecond = static_cast<uint32_t>(strtoul(f.c_str(), nullptr, 10));
+  t->microsecond = us;
   return true;
 }
 
