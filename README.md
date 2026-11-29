@@ -223,8 +223,10 @@ PSS in MiB per worker, one worker alone and each of eight at once (they share co
 | GraalPy, numpy | 590 | 510 |
 
 js_lang costs 0.5 MiB per session inside mysqld. The JVM worker maps its AOT cache at the cache's own address
-(`-XX:ArchiveRelocationMode=0`); relocated, as the JDK does by default, each of eight GraalJS workers takes 277 MiB
-instead of 210, and GraalPy with numpy 573 instead of 510.
+(`-XX:ArchiveRelocationMode=0`), so that workers share its pages. Side by side with the cache relocated, as the JDK
+does by default: each of eight GraalJS workers takes 205 MiB instead of 270, and GraalPy with numpy 501 instead of
+599; one worker alone takes the same either way, and new workers' start and calls cost the same within the
+measurement's noise (5 rounds, GraalVM 25.6).
 
 ### An application against the same logic in MLE (e2e.py)
 
