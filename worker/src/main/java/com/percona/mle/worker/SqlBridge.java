@@ -19,8 +19,10 @@ package com.percona.mle.worker;
 
 
 /**
- * Entry from {@link com.percona.mle.api.Mle} into the worker. Public only so that the API package
- * can reach it; routine class loaders do not see the worker package.
+ * Entry into the worker from {@link com.percona.mle.api.Mle} and the rest of the API package
+ * (Frame, VectorEngine), and from com.percona.mle.sql (Session, SqlResult, PreparedStatement,
+ * Functions). Public only so that those packages can reach it; routine class loaders do not see the
+ * worker package.
  */
 public final class SqlBridge {
   private SqlBridge() {}
@@ -46,7 +48,8 @@ public final class SqlBridge {
 
   /**
    * com.percona.mle.sql: a request whose rows keep raw values (see Dispatcher#sqlRequest);
-   * vectorBuffers: VECTORs as ByteBuffers, not float[]; sink: the rows go to it, not into the reply.
+   * vectorBuffers: VECTORs as ByteBuffers, not float[]; sink: the rows go to it, not into the
+   * reply, and their VECTORs are MemorySegment views of the mailbox, whatever vectorBuffers says.
    */
   public static com.percona.mle.api.MleSql.Reply requestRaw(int action, long id, String text, Object[] params,
       int flags, int maxRows, boolean vectorBuffers, com.percona.mle.sql.RowSink sink) {
@@ -129,7 +132,10 @@ public final class SqlBridge {
     return dispatcher().polyglot().importJs(name);
   }
 
-  /** Mle.importLibrary: "schema.name" or "/schema/name", as Python's import_library. */
+  /**
+   * Mle.importLibrary: "schema.name" or "/schema/name", with exactly one dot (stricter than
+   * Python's import_library).
+   */
   public static org.graalvm.polyglot.Value importLibrary(String library) {
     String p = library.replaceAll("^/+|/+$", "").replace('/', '.');
     int dot = p.indexOf('.');

@@ -13,7 +13,9 @@ session is idle.
   (`LANGUAGE JAVASCRIPT`) and Python (`LANGUAGE PYTHON`) in one process.
 * The worker comes from the **pool** if one is waiting there: a worker the
   launcher started in advance. The launcher refills the pool at once.
-  Otherwise the session waits while a worker starts.
+  Otherwise the session waits while a worker starts. Every installed worker
+  kind has its pool, whatever `mle.languages` enables: for a language you
+  turn off, set its pool size to 0 to save the memory.
 * A new worker prepares what its kind always prepares, plus what
   `mle.pool_prewarm` lists, before it answers READY. The rest is set up on
   the first call that needs it.
@@ -48,10 +50,23 @@ letter case. Default: `vectors`. The value replaces the default, so keep
 
     SET GLOBAL mle.pool_prewarm = 'js,vectors';
 
-A change restarts the engine. It is refused while a session holds a worker.
-Measured on main `3b5a8e2`: a pool worker's first call of each kind, ms at
-the client including the connection (median of 7 new `mysql` processes),
-and what an idle pool worker takes (PSS, two pool workers):
+A change restarts the engine, which ends the workers in the worker cache;
+a value that means the same as the current one changes nothing. It is
+refused while a session holds a worker. An invalid value set at startup
+(my.cnf, the command line) is not refused: it means the default.
+
+`numpy` applies only to a worker kind that can import numpy: the GraalPy
+venv or the DBA's `python/site-packages` for JVM workers, the CPython
+worker's own or the DBA's `cpython/site-packages` for CPython workers. A
+kind without numpy pre-warms Python without it, and the error log says so
+when the engine starts.
+
+Measured on main `3b5a8e2` (26 Nov 2026): a pool worker's first call of
+each kind, ms at the client including the connection (median of 7 new
+`mysql` processes), and what an idle pool worker takes (PSS, two pool
+workers). Later changes made GraalPy's first `import numpy` faster: about
+4 s now rather than 5 (the README's 29 Nov run: GraalPy with numpy from
+the pool, 3,814 ms); the table is to be measured again.
 
 | `mle.pool_prewarm` | Idle pool worker | First JavaScript call | First Python call | Python with `import numpy` | First Java call |
 |---|---:|---:|---:|---:|---:|
@@ -65,7 +80,7 @@ and what an idle pool worker takes (PSS, two pool workers):
 * `python` costs about 355 MB per JVM worker and 1–5 s of its start. It
   saves about 1.9 s on the first Python call.
 * `numpy` costs about 570 MB per JVM worker. Python's first `import numpy`
-  in a worker otherwise takes about 5 s.
+  in a worker otherwise takes about 4 s.
 * `vectors` costs about 2 CPU-seconds per pool worker, spent while it
   waits, and no memory to speak of. The vector library's first call is then
   as fast as later ones: related items of 10,000 × `VECTOR(768)` take
@@ -94,11 +109,15 @@ a Java-only workload pays 355 MB per worker for Python it never runs.
 
 ## Pool and cache sizes
 
-| Variable | Default | |
-|---|---|---|
-| `mle.pool_size`, `mle.cpython_pool_size`, `mle.v8_pool_size` | 2 each | workers of each kind kept ready for new sessions; 0: none |
-| `mle.worker_cache_size` | 4 | idle, reset workers kept for the same account's next session; 0: a session's workers end with it |
-| `mle.worker_cache_timeout` | 60 s | how long a kept worker waits for a session |
+| Variable | Default | Range | |
+|---|---|---|---|
+| `mle.pool_size`, `mle.cpython_pool_size`, `mle.v8_pool_size` | 2 each | 0–64 | workers of each kind kept ready for new sessions; 0: none |
+| `mle.worker_cache_size` | 4 | 0–1024 | idle, reset workers kept for their account's next session, in all (any account, any kind; when it is full the oldest ends); 0: a session's workers end with it |
+| `mle.worker_cache_timeout` | 60 s | 1–86,400 s | how long a kept worker waits for a session |
+
+A pool size can be changed only while no session holds a worker; the
+change restarts the engine, which ends the workers in the worker cache.
+The cache's size and timeout can be changed at any time.
 
 What the pools and the cache hold costs memory while nothing runs: for the
 JVM pool, `mle.pool_size` × the idle pool worker above (366 MB with the
@@ -111,8 +130,10 @@ A worker keeps the memory of its last calls while its session stays
 connected and idle, as an application's connection pool keeps sessions. A
 JVM worker with Python set up gives memory back after `mle.idle_trim_ms`
 (default 5000) of idleness: a full GC and `malloc_trim`, once per idle
-period. `0` turns it off. A call that comes while the trim runs waits for
-it. Measured on one worker idle in its session:
+period. `0` turns it off; at most 3,600,000. It can be changed only while
+no session holds a worker, and the change restarts the engine. A call that
+comes while the trim runs waits for it. Measured on one worker idle in its
+session:
 
 | Worker | Given back | The trim's pause |
 |---|---:|---:|
@@ -122,7 +143,9 @@ it. Measured on one worker idle in its session:
 
 A worker counts as having Python set up once any Python ran or was checked
 in it: also a Java session's worker that an earlier session of the account
-used for Python, through the worker cache.
+used for Python, through the worker cache. With `python` or `numpy` in
+`mle.pool_prewarm` every JVM worker has Python set up from its start, so
+the workers of Java-only and JavaScript-only sessions are trimmed too.
 
 ## Watching it
 
@@ -132,11 +155,19 @@ used for Python, through the worker cache.
 | `mle_workers` | workers sessions hold now |
 | `mle_workers_spawned` | workers started since the engine started |
 | `mle_workers_cached` | reset workers kept for reuse |
-| `mle_worker_reuses` | sessions that got a kept worker |
+| `mle_worker_reuses` | workers sessions got from the worker cache, since the component was installed (a session that gets a JVM and a CPython worker counts 2) |
 | `mle_worker_memory_gcs` | GCs the workers forced: their memory watchers' during calls, and idle trims, counted when a session releases its workers |
+| `mle_worker_failures` | workers that died, were killed or misbehaved |
 
 Many spawned workers against few reuses means sessions find no warm worker:
-a larger worker cache or pool helps, if memory allows.
+a larger worker cache or pool helps, if memory allows. (`mle_workers_spawned`
+starts again at 0 when the engine restarts; `mle_worker_reuses` does not.)
+
+A worker kind whose pool workers die 3 times in a row is no longer
+refilled: `mle_pool_idle` stays below the pool sizes. The cause is in the
+error log; with `MLE_WORKER_STDERR=1` in mysqld's environment the workers'
+own messages are there too. A setting that restarts the engine starts the
+pools again.
 
 ## How the numbers were measured
 
@@ -146,5 +177,5 @@ laptop of the README's Performance section, CPU governor `performance`.
 Each value was set with `SET GLOBAL mle.pool_prewarm`; the pools refilled,
 and each call waited 10 s after the refill. The idle pool worker is the
 mean PSS of the two pooled JVM workers before any call. The figures for
-`vectors` are from exp note 35, and CPython's from the README's tables (the
-same run). They vary by about ±5–10 % between runs on this machine.
+`vectors` are from exp note 35, and CPython's from the README's tables of
+that time. They vary by about ±5–10 % between runs on this machine.

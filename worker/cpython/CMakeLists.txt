@@ -13,8 +13,8 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
-# The CPython worker (exp design note 62): mle.worker = CPYTHON runs Python
-# routines on the distribution's CPython. Installed as <plugin dir>/mle/cpython:
+# The CPython worker (exp design note 62): runs LANGUAGE CPYTHON routines on
+# the distribution's CPython. Installed as <plugin dir>/mle/cpython:
 #   mle_cpython_worker   the executable (seccomp, embedded CPython, _mlewire)
 #   python/              the worker's Python code (package mle_cpython)
 #   site-packages/       numpy, installed at build time

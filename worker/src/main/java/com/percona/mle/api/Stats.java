@@ -46,9 +46,9 @@ public final class Stats {
   }
 
   /**
-   * The times from start to stop (inclusive) every step (PostgreSQL's generate_series): step "<n>
-   * <unit>" with MySQL's INTERVAL units, as '1 DAY' or '15 MINUTE'; MONTH, QUARTER and YEAR are
-   * calendar steps. As MySQL writes them: dates when start is a date and the step whole days or
+   * The times from start to stop (inclusive) every step (PostgreSQL's generate_series): step
+   * {@code "<n> <unit>"} with MySQL's INTERVAL units, as '1 DAY' or '15 MINUTE'; MONTH, QUARTER and
+   * YEAR are calendar steps. As MySQL writes them: dates when start is a date and the step whole days or
    * months, else date and time. For a calendar to join with: the days with no rows are the ones
    * missing from a GROUP BY.
    */
@@ -97,15 +97,17 @@ public final class Stats {
     return quantile(x, 0.5);
   }
 
+  /** {@link #median(double[])} for a JavaScript or Python column. */
   public static double median(Object x) {
     return median(GuestColumns.doubles(x, "the column"));
   }
 
-  /** The most frequent value; a tie goes to the smallest (scipy.stats.mode). */
+  /** The most frequent value; a tie goes to the smallest (scipy.stats.mode); NaN for no values. */
   public static double mode(double[] x) {
     return StatsMath.modeSorted(StatsMath.sorted(check(x)));
   }
 
+  /** {@link #mode(double[])} for a JavaScript or Python column. */
   public static double mode(Object x) {
     return mode(GuestColumns.doubles(x, "the column"));
   }
@@ -116,15 +118,20 @@ public final class Stats {
     return StatsMath.quantileSorted(s, 0.75) - StatsMath.quantileSorted(s, 0.25);
   }
 
+  /** {@link #iqr(double[])} for a JavaScript or Python column. */
   public static double iqr(Object x) {
     return iqr(GuestColumns.doubles(x, "the column"));
   }
 
-  /** Equal-width bins between the smallest and the largest value: see {@link Histogram}. */
+  /**
+   * Equal-width bins between the smallest and the largest value: see {@link Histogram}. With no
+   * values the edges are 0 to 1; an infinite value is an error (give the edges).
+   */
   public static Histogram histogram(double[] x, int bins) {
     return Histogram.of(check(x), bins);
   }
 
+  /** {@link #histogram(double[], int)} for a JavaScript or Python column. */
   public static Histogram histogram(Object x, int bins) {
     return histogram(GuestColumns.doubles(x, "the column"), bins);
   }
@@ -134,6 +141,7 @@ public final class Stats {
     return Histogram.of(check(x), edges);
   }
 
+  /** {@link #histogramEdges(double[], double[])} for a JavaScript or Python column and edges. */
   public static Histogram histogramEdges(Object x, Object edges) {
     return histogramEdges(GuestColumns.doubles(x, "the column"), GuestColumns.doubles(edges, "the edges"));
   }
@@ -149,6 +157,7 @@ public final class Stats {
     return z;
   }
 
+  /** {@link #zscore(double[])} for a JavaScript or Python column. */
   public static double[] zscore(Object x) {
     return zscore(GuestColumns.doubles(x, "the column"));
   }
@@ -187,6 +196,7 @@ public final class Stats {
     return r;
   }
 
+  /** {@link #outliers(double[], String, double)} for a JavaScript or Python column. */
   public static int[] outliers(Object x, String method, double k) {
     return outliers(GuestColumns.doubles(x, "the column"), method, k);
   }
@@ -196,6 +206,7 @@ public final class Stats {
     return StatsMath.rank(check(x));
   }
 
+  /** {@link #rank(double[])} for a JavaScript or Python column. */
   public static double[] rank(Object x) {
     return rank(GuestColumns.doubles(x, "the column"));
   }
@@ -209,6 +220,7 @@ public final class Stats {
     return StatsWindows.madSorted(StatsMath.sorted(check(x)));
   }
 
+  /** {@link #mad(double[])} for a JavaScript or Python column. */
   public static double mad(Object x) {
     return mad(GuestColumns.doubles(x, "the column"));
   }
@@ -229,10 +241,12 @@ public final class Stats {
     return StatsWindows.rolling(check(x), window, stat, minPeriods);
   }
 
+  /** {@link #rolling(double[], int, String)} for a JavaScript or Python column. */
   public static double[] rolling(Object x, int window, String stat) {
     return rolling(GuestColumns.doubles(x, "the column"), window, stat);
   }
 
+  /** {@link #rolling(double[], int, String, int)} for a JavaScript or Python column. */
   public static double[] rolling(Object x, int window, String stat, int minPeriods) {
     return rolling(GuestColumns.doubles(x, "the column"), window, stat, minPeriods);
   }
@@ -244,6 +258,7 @@ public final class Stats {
     return TTest.oneSample(check(x), mu);
   }
 
+  /** {@link #ttest1(double[], double)} for a JavaScript or Python column. */
   public static TTest ttest1(Object x, double mu) {
     return ttest1(GuestColumns.doubles(x, "the column"), mu);
   }
@@ -256,6 +271,7 @@ public final class Stats {
     return TTest.paired(check(a), check(b));
   }
 
+  /** {@link #ttestPaired(double[], double[])} for JavaScript or Python columns. */
   public static TTest ttestPaired(Object a, Object b) {
     return ttestPaired(GuestColumns.doubles(a, "a"), GuestColumns.doubles(b, "b"));
   }
@@ -268,6 +284,7 @@ public final class Stats {
     return TTest.independent(check(a), check(b), true);
   }
 
+  /** {@link #ttest(double[], double[])} for JavaScript or Python columns. */
   public static TTest ttest(Object a, Object b) {
     return ttest(GuestColumns.doubles(a, "a"), GuestColumns.doubles(b, "b"));
   }
@@ -277,6 +294,7 @@ public final class Stats {
     return TTest.independent(check(a), check(b), false);
   }
 
+  /** {@link #welch(double[], double[])} for JavaScript or Python columns. */
   public static TTest welch(Object a, Object b) {
     return welch(GuestColumns.doubles(a, "a"), GuestColumns.doubles(b, "b"));
   }
@@ -288,6 +306,7 @@ public final class Stats {
     return StatsMath.correlation(check(x), check(y), method);
   }
 
+  /** {@link #correlation(double[], double[], String)} for JavaScript or Python columns. */
   public static double correlation(Object x, Object y, String method) {
     return correlation(GuestColumns.doubles(x, "x"), GuestColumns.doubles(y, "y"), method);
   }
@@ -299,6 +318,7 @@ public final class Stats {
     return StatsMath.comoments(p[0], p[1])[2] / (p[0].length - 1);
   }
 
+  /** {@link #covariance(double[], double[])} for JavaScript or Python columns. */
   public static double covariance(Object x, Object y) {
     return covariance(GuestColumns.doubles(x, "x"), GuestColumns.doubles(y, "y"));
   }
@@ -313,6 +333,7 @@ public final class Stats {
     return m;
   }
 
+  /** {@link #correlationMatrix(double[][], String)} for JavaScript or Python columns. */
   public static double[][] correlationMatrix(Object columns, String method) {
     return correlationMatrix(GuestColumns.columns(columns, "the columns"), method);
   }
@@ -322,6 +343,7 @@ public final class Stats {
     return Regression.of(check(x), check(y));
   }
 
+  /** {@link #linregress(double[], double[])} for JavaScript or Python columns. */
   public static Regression linregress(Object x, Object y) {
     return linregress(GuestColumns.doubles(x, "x"), GuestColumns.doubles(y, "y"));
   }
@@ -355,6 +377,7 @@ public final class Stats {
     return Pca.ofColumns(columns, k, null);
   }
 
+  /** {@link #pca(double[][], int)} for JavaScript or Python columns. */
   public static Pca pca(Object columns, int k) {
     return pca(GuestColumns.columns(columns, "the columns"), k);
   }

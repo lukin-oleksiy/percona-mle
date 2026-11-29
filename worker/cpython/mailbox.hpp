@@ -54,7 +54,7 @@ void guest_enter();
     while it unwinds gets that moment. With the GIL. */
 void guest_resume();
 /** Guest code stops (it returned, or it waits for the host): a KeyboardInterrupt that was set and
-    not raised yet is dropped, and none is set until guest_enter(). With the GIL. */
+    not raised yet is dropped, and none is set until guest_enter() or guest_resume(). With the GIL. */
 void guest_leave();
 
 /** Whether guest code of the request being served may run now. With the GIL. */

@@ -19,7 +19,7 @@ package com.percona.mle.api;
 
 /**
  * Pairs of similar rows ({@link VectorSet#pairs}, {@link Vectors#pairs}), best first: the two rows'
- * positions (first < second), their ids and the pair's score (a similarity, or a distance when
+ * positions (first &lt; second), their ids and the pair's score (a similarity, or a distance when
  * {@link #distance()}). Ties: the lower first row, then the lower second row. JSON with {@code
  * String(p)} / {@code str(p)}.
  */

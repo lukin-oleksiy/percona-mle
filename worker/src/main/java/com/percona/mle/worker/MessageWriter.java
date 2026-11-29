@@ -161,6 +161,7 @@ final class MessageWriter {
     pos += pad;
   }
 
+  /** count floats (4 bytes each) from the start of src, copied byte for byte. */
   void floats(MemorySegment src, long count) {
     ensure(count * 4);
     MemorySegment.copy(src, 0, buf, pos, count * 4);

@@ -22,9 +22,10 @@ import java.util.Locale;
 
 /**
  * Statement options (Oracle's names): passResultToClient, charsetName, integerType and
- * decimalType. A null field is not set: a statement's options are taken over the session's
+ * decimalType, and MLE's batchRewrite (executeMany's multi-row INSERT, {@link BatchRewrite}). A
+ * null field is not set: a statement's options are taken over the session's
  * ({@link Session#setOptions}), and those over the defaults (no passing to the client, utf8mb4,
- * and the session state's integer_type and decimal_type).
+ * the session state's integer_type and decimal_type, and batchRewrite true).
  *
  * <p>integerType and decimalType concern the guest languages' values (Java values are exact).
  */

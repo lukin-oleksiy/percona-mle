@@ -12,7 +12,7 @@
 # You should have received a copy of the GNU General Public License along
 # with this program; if not, write to the Free Software Foundation, Inc.,
 # 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
-"""What the MLE performance tools share (perf/regression.py, perf/bench.py).
+"""What the MLE performance tools share (perf/regression.py, perf/bench.py, perf/e2e/e2e.py).
 
 A server of a server build with one MLE build's component_mle.so and mle/ in a
 plugin directory of its own; its data directory made once from a setup SQL

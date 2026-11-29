@@ -20,8 +20,8 @@
 
   mle_worker: the MLE worker process (JVM worker, D-10).
 
-    mle_worker --jvm=<path to libjvm.so> [--stack=<bytes>] [--dumpable]
-               <JVM option>...
+      mle_worker --jvm=<path to libjvm.so> [--stack=<bytes>] [--dumpable]
+                 <JVM option>...
 
   Started by mle_launcher, which has already applied the Landlock rules,
   the cgroup and the descriptors (3 = mailbox, 4 = control socket). Here:

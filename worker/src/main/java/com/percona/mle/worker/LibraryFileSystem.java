@@ -45,12 +45,14 @@ import org.graalvm.polyglot.io.FileSystem;
  * modules: Oracle's module paths "/schema/library" are served from mysqld (LIBRARY messages);
  * everything else goes to the worker's read-only file system.
  *
- * <p>"/db/lib" (two segments, no such directory on disk) becomes the virtual
- * "/.mle-libraries/db/lib.mjs"; its real path carries the body's version
- * ("/.mle-libraries/db/lib.STAMP.mjs"), so the language's module cache keeps one module per
- * version: an altered library is a new module at the next import, an unchanged one is evaluated
- * once per worker. Every import, also of a module the language has cached, comes through here
- * and is resolved under an answer of mysqld, which decides which libraries a routine may import.
+ * <p>"/db/lib" (two segments, and no directory /db on disk; for a read also when /db exists but
+ * no file for /db/lib does, missingOracle) becomes the virtual "/.mle-libraries/db/lib.mjs"; its
+ * real path carries the library's stamp ("/.mle-libraries/db/lib.STAMP.mjs": the body's version
+ * mixed with the generation, {@link Library#stamp}), so the language's module cache keeps one
+ * module per stamp: an altered library is a new module at the next import, an unchanged one is
+ * evaluated once per generation. Every import, also of a module the language has cached, comes
+ * through here and is resolved under an answer of mysqld, which decides which libraries a routine
+ * may import.
  */
 final class LibraryFileSystem implements FileSystem {
   /** A library of a routine's USING clause. */
@@ -195,7 +197,10 @@ final class LibraryFileSystem implements FileSystem {
     this.delegate = delegate;
   }
 
-  /** The library as the request being served may use it (every language's imports end here). */
+  /**
+   * The library as the request being served may use it (every import but JavaScript's import
+   * statements, which go to fetch directly).
+   */
   static Library library(String schema, String name) throws IOException {
     return fetch(schema, name);
   }

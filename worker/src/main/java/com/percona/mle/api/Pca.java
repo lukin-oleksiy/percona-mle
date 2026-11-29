@@ -216,7 +216,10 @@ public final class Pca {
     return project(GuestVectors.matrix(rows, "the vectors"));
   }
 
-  /** JSON: {"components": [[...]], "explainedVariance": [...], "explainedVarianceRatio": [...], "n": ...}. */
+  /**
+   * JSON: {"names": [...] (a Frame's PCA only), "components": [[...]], "explainedVariance": [...],
+   * "explainedVarianceRatio": [...], "n": ...}.
+   */
   @Override
   public String toString() {
     StringBuilder b = new StringBuilder("{");

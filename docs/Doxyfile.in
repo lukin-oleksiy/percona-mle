@@ -1,0 +1,82 @@
+# Doxygen configuration of the API documentation (target mle_docs, docs/CMakeLists.txt): the C++ code of the
+# component, the host library, the launcher and the native workers, and the CPython worker's Python. The JVM
+# worker's Java has its own Javadoc (same target). Every symbol is listed, documented or not, so that a reviewer can
+# browse the whole code; the warnings list what has no comment (WARN_LOGFILE).
+
+PROJECT_NAME           = "Percona MLE"
+PROJECT_BRIEF          = "Multi-language stored programs for Percona Server"
+OUTPUT_DIRECTORY       = @MLE_DOCS_DIR@/cpp
+STRIP_FROM_PATH        = @MLE_SOURCE_DIR@
+STRIP_FROM_INC_PATH    = @MLE_SOURCE_DIR@/include
+FULL_PATH_NAMES        = YES
+JAVADOC_AUTOBRIEF      = YES
+QT_AUTOBRIEF           = NO
+MULTILINE_CPP_IS_BRIEF = NO
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+TOC_INCLUDE_HEADINGS   = 3
+BUILTIN_STL_SUPPORT    = YES
+INLINE_SIMPLE_STRUCTS  = NO
+OPTIMIZE_OUTPUT_JAVA   = NO
+
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_ANON_NSPACES   = YES
+EXTRACT_LOCAL_CLASSES  = YES
+CASE_SENSE_NAMES       = YES
+SORT_MEMBER_DOCS       = NO
+SHOW_USED_FILES        = YES
+
+INPUT                  = @MLE_SOURCE_DIR@/REVIEWING.md \
+                         @MLE_SOURCE_DIR@/README.md \
+                         @MLE_SOURCE_DIR@/docs/protocol.md \
+                         @MLE_SOURCE_DIR@/docs/limits.md \
+                         @MLE_SOURCE_DIR@/docs/prewarming.md \
+                         @MLE_SOURCE_DIR@/include/mle \
+                         @MLE_SOURCE_DIR@/host \
+                         @MLE_SOURCE_DIR@/component \
+                         @MLE_SOURCE_DIR@/launcher \
+                         @MLE_SOURCE_DIR@/worker/bootstrap \
+                         @MLE_SOURCE_DIR@/worker/common \
+                         @MLE_SOURCE_DIR@/worker/cpython \
+                         @MLE_SOURCE_DIR@/worker/v8 \
+                         @MLE_SOURCE_DIR@/harness
+FILE_PATTERNS          = *.h *.hpp *.cc *.py *.md
+RECURSIVE              = YES
+EXCLUDE_PATTERNS       = */CMakeLists.txt */__pycache__/*
+USE_MDFILE_AS_MAINPAGE = @MLE_SOURCE_DIR@/REVIEWING.md
+# The component's service placeholders and the server's macros: without the server's headers, so that the
+# declarations parse.
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
+SEARCH_INCLUDES        = NO
+
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+VERBATIM_HEADERS       = YES
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_TREEVIEW      = YES
+SEARCHENGINE           = YES
+GENERATE_LATEX         = NO
+
+HAVE_DOT               = @MLE_DOCS_HAVE_DOT@
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = NO
+INCLUDE_GRAPH          = YES
+INCLUDED_BY_GRAPH      = YES
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+WARN_LOGFILE           = @MLE_DOCS_DIR@/cpp/warnings.log

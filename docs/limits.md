@@ -18,34 +18,43 @@ values map to each language is in its Appendix B.
   gets a fresh `globalThis`, but it is made from the worker's real global
   object: state put on its prototype or on built-in objects
   (`Array.prototype`, …) is shared by routines that run in the same
-  worker, which are routines of the same account.
+  worker, which are routines of the same account, and, through the worker
+  cache, by that account's later sessions (B.6). Imported Python modules
+  and the static fields of Java routines' classes are kept alike.
 * **Java, the routine form.** Whether a Java source is a method body or a
   class, and the class's name, are found by regular expressions over the
   source; a comment or string that looks like a class declaration can
   mislead them. The compile then fails with an error.
 * **Java libraries.** `CREATE LIBRARY … LANGUAGE JAVA` compiles the
   library on its own: a Java library cannot use another library.
-* **Python parameter names** are ASCII identifiers (Python would accept
-  more, but normalises them, so a name could change). JavaScript
-  parameter names may be any JavaScript identifier.
+* **Python and Java parameter names** are ASCII identifiers (Python would
+  accept more, but normalises them, so a name could change; Java would
+  accept more too). JavaScript parameter names may be any JavaScript
+  identifier.
 * **Python, KILL in the CPython worker.** An interrupt wakes guest code that sleeps or waits
   (`time.sleep`, locks, `Event.wait`) through the worker's own SIGUSR1 handler. Guest code that
   replaces that handler, or a long call into native code that does not return to Python, is
   ended only when the grace period (`mle.interrupt_grace_ms`) ends the worker.
 * **Python, zero dates.** A zero or partial date and the zero TIMESTAMP
   are `None` in Python (B.4), which guest code cannot tell from NULL.
-* **Routines compiled again in every session.** A session's first call of
-  a routine compiles it, even in a worker that comes warm from the worker
-  cache: a worker keeps no compiled code from the previous session. The
-  cost grows with the body: for a 600-line routine, about 100 ms in
-  GraalPy (`LANGUAGE PYTHON`), 11 ms in CPython, 5 ms in GraalJS and
-  0.4 ms in V8, against 0.5–3.6 ms for a one-line routine. A connection
-  that stays open pays it once per routine. Candidate improvement: keep
-  compiled code in the worker, keyed by the routine's text, through the
-  reset between sessions.
+* **JavaScript and Python routines compiled again in every session.** A
+  session's first call of a JavaScript or Python routine compiles it, even
+  in a worker that comes warm from the worker cache: the worker keeps no
+  compiled code of these languages from the previous session. The cost
+  grows with the body: for a 600-line routine, about 100 ms in GraalPy
+  (`LANGUAGE PYTHON`), 11 ms in CPython, 5 ms in GraalJS and 0.4 ms in
+  V8, against 0.5–3.6 ms for a one-line routine. A connection that stays
+  open pays it once per routine. (Java routines stay compiled in a kept
+  worker, up to 64 of them, keyed by their text, schema and `USING`
+  libraries: exp note 38.) Candidate improvement: the same for JavaScript
+  and Python.
 
 ## SQL from routines
 
+* **No SQL in stored functions and triggers.** The server refuses
+  statements there; a routine's SQL fails with "SQL statements are not
+  allowed in stored functions and triggers: use a stored procedure"
+  (Appendix A). A routine that runs SQL must be a procedure.
 * **Row members and column labels.** A row's own members (JavaScript
   `getField`, `getLength`, `toArray`; Python's list methods) win over
   column labels of the same name: read such a column by index or with
@@ -104,6 +113,10 @@ values map to each language is in its Appendix B.
   `percona-mle-worker`; paths added for workers in `local/percona-mle`
   (another `mle.dir` or `mle.package_dir`) go into
   `local/percona-mle-worker` too.
+* **`mle.max_workers`** (default 64, 1–100,000) is the most workers that
+  sessions hold at a time (one per session, worker kind and principal);
+  beyond it calls fail with a concurrency limit error. At the limit a
+  worker in the worker cache stays there rather than being taken.
 * **Settings while sessions end.** `SET GLOBAL mle.<setting> = DEFAULT`
   of a setting that shapes workers does not wait for sessions that are
   ending: right after a disconnect it can leave the value with a warning

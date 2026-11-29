@@ -713,14 +713,14 @@ final class VectorEngine {
     }
   }
 
-  /** Receives pairs (a < b) found by {@link #pairs}; called under the sink's lock. */
+  /** Receives pairs (a &lt; b) found by {@link #pairs}; called under the sink's lock. */
   interface PairSink {
     /** Takes count pairs; returns the key below which no more pairs are wanted (it only rises). */
     float take(int[] a, int[] b, float[] key, int count);
   }
 
   /**
-   * Every pair a < b of rows with key >= keyMin, to the sink: the related() kernel (each pair once,
+   * Every pair a &lt; b of rows with key &gt;= keyMin, to the sink: the related() kernel (each pair once,
    * register tiles, threads), each task buffering its pairs. The pairs reach the sink in an order
    * that depends on the threads; sinks give a result that does not (a total order, or components).
    */

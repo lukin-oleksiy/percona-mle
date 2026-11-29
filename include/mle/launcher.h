@@ -102,6 +102,9 @@ class WorkerProcess {
   pid_t pid() const { return m_pid; }
   const std::string &worker_class() const { return m_class; }
 
+  /** The mailbox region's header and arena (§3). The worker can write this
+      memory at any time: copy a value out before checking it, and use only
+      the copy. */
   wire::RegionHeader *header() const { return m_header; }
   unsigned char *arena() const {
     return reinterpret_cast<unsigned char *>(m_header) + wire::kHeaderSize;

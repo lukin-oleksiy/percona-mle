@@ -41,9 +41,14 @@ import org.graalvm.polyglot.Value;
  *
  * <pre>
  * (function($c){const $G=globalThis;return function $mle$routine($a0,..){"use strict";
- *   const globalThis=Object.create($G);let p0=$c.int($a0),..;const $r=(()=>{BODY
+ *   const globalThis=Object.create($G);let p0=$c.int($a0),..;const alias=$c.lib("s","lib");..
+ *   const $r=(($c,$G)=>{BODY
  * })();return $r;}})
  * </pre>
+ *
+ * <p>A body that uses await is wrapped as {@code async function $mle$routine(..)} with
+ * <code>const $r=await(async($c,$G)=&gt;{BODY</code>. The parameters $c and $G of the arrow
+ * function shadow the converters and the real global object in the body.
  *
  * <ul>
  *   <li>globalThis is a fresh object per invocation (S-1): what a call stores there is gone
@@ -236,7 +241,7 @@ final class JsOracle {
     int n = params.size();
     StringBuilder pre = new StringBuilder("(function($c){const $G=globalThis;return ");
     // USING (Phase 6): each library is bound to its name or alias, loaded synchronously (once per
-    // version and worker, see LibraryFileSystem); only a body with await is async.
+    // generation, see LibraryFileSystem); only a body with await is async.
     boolean async = topLevelAwait(c, body);
     if (async) pre.append("async ");
     pre.append("function " + WRAPPER + "(");

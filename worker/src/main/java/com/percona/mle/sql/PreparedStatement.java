@@ -55,6 +55,13 @@ public final class PreparedStatement {
     if (deallocated) throw new IllegalStateException("the prepared statement was deallocated");
   }
 
+  /**
+   * Binds values to the next parameter markers, in order: bind calls add up until execute() uses
+   * them. Each value is converted now; one that does not convert is not bound.
+   *
+   * @return this statement
+   * @throws MleSqlException (1210) if more values than parameter markers would be bound
+   */
   public PreparedStatement bind(Object... values) {
     open();
     if (pending.size() + values.length > parameterCount)
@@ -89,15 +96,16 @@ public final class PreparedStatement {
    * 51, 52): the rows travel to mysqld in as few messages as fit the mailbox, without a round trip
    * per row. For statements that return no rows (INSERT, UPDATE, DELETE, REPLACE, ...): one that
    * returns a result set is refused after its first row. Stops at the first failing row: the error
-   * ({@link MleSqlException#getRow()}) says which; the rows before it stay written (the transaction
-   * is the caller's; without one, autocommit commits every statement). Returns the sum of the
-   * affected rows.
+   * ({@link MleSqlException#getRow()}) says which, except for a rewritten chunk that is not run
+   * again row by row, where it is the chunk's first row; the rows before it stay written (the
+   * transaction is the caller's; without one, autocommit commits every statement). Returns the sum
+   * of the affected rows.
    *
-   * <p>An INSERT or REPLACE of one row of values ({@link BatchRewrite}) into an InnoDB table, with
-   * at least {@value #BATCH_MIN_ROWS} rows, runs as multi-row statements of up to 1,000 rows
-   * (option batchRewrite, true by default): the server then executes a statement per chunk, not per
-   * row. NOW() and the like have one value per statement then, and LAST_INSERT_ID() is the first id
-   * of the last statement.
+   * <p>An INSERT or REPLACE of one row of values ({@link BatchRewrite}) into an InnoDB table, under
+   * a strict sql_mode, with at least {@value #BATCH_MIN_ROWS} rows, runs as multi-row statements of
+   * up to 1,000 rows (option batchRewrite, true by default): the server then executes a statement
+   * per chunk, not per row. NOW() and the like have one value per statement then, and
+   * LAST_INSERT_ID() is the first id of the last statement.
    */
   public SqlResult executeMany(List<?> rows) {
     open();

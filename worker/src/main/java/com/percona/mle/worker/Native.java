@@ -24,7 +24,10 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 
-/** The few libc functions the worker needs, through FFM downcalls (restricted methods, by design). */
+/**
+ * The libc calls of the worker (mmap, munmap, lseek, read, futex through syscall, malloc_trim)
+ * through FFM downcalls (restricted methods, by design); x86-64 and aarch64 only.
+ */
 @SuppressWarnings("restricted")
 final class Native {
   private Native() {}

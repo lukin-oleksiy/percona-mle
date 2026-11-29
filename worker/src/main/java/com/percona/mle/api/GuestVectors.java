@@ -25,8 +25,8 @@ import org.graalvm.polyglot.Value;
  * JavaScript and Python vectors as float[] for the vector helper. Guest numbers are doubles, so
  * the host's own conversion to float[] fails for most of them (it must be lossless); these
  * round to float (integers beyond 2^53 too). numpy arrays are read in bulk (astype float32,
- * tobytes); a Float32Array, a JavaScript array, a Python list or tuple element by element; a Java
- * float[] as it is.
+ * tobytes); a Float32Array in one copy of its bytes; a JavaScript array, a Python list or tuple
+ * element by element; a Java float[] as it is.
  */
 final class GuestVectors {
   private GuestVectors() {}

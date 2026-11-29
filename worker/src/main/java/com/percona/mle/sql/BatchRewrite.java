@@ -33,7 +33,8 @@ import java.util.Locale;
  * </pre>
  *
  * Anything else (expressions in the row, several rows, INSERT ... SELECT or SET, a backslash anywhere,
- * an executable comment, double-quoted names) is not recognised: executeMany then runs it row by row.
+ * an executable comment, a double-quoted table name (a double-quoted item in the row is a string))
+ * is not recognised: executeMany then runs it row by row.
  */
 final class BatchRewrite {
   private BatchRewrite() {}

@@ -81,12 +81,12 @@ final class Dispatcher {
   /** How long a reset worker waits for a request before it collects (exp note 38). */
   private static final long IDLE_GC_NS = 200_000_000L;
   /**
-   * mle.idle_trim_ms: a worker with Python set up gives memory back when it is idle in a session
-   * (exp note 68 §8): when no request comes for this long after a top-level request, a full GC
-   * and malloc_trim, once per idle period. GraalPy's heap and native memory gave back 60-80 MB;
-   * Java and JavaScript gave back nothing, so a worker without Python is not trimmed. The wait
-   * sleeps on the mailbox's futex: a request wakes it at once (a 1 ms poll cost every call 1 ms).
-   * 0: never.
+   * mle.idleTrimMs (from mle.idle_trim_ms): a worker with Python set up gives memory back when it
+   * is idle in a session (exp note 68 §8): when no request comes for this long after a top-level
+   * request, a full GC and malloc_trim, once per idle period. GraalPy's heap and native memory gave
+   * back 60-80 MB; Java and JavaScript gave back nothing, so a worker without Python is not
+   * trimmed. The wait sleeps on the mailbox's futex: a request wakes it at once (a 1 ms poll cost
+   * every call 1 ms). 0: never.
    */
   private static final long IDLE_TRIM_NS = Long.getLong("mle.idleTrimMs", 0) * 1_000_000L;
   /** A top-level request ended since the last trim (or RESET's GC). */
@@ -109,7 +109,7 @@ final class Dispatcher {
       long sqlErrorId) {}
 
   /**
-   * One request being served. Statement ids are scope << 24 | n: no two requests share a scope,
+   * One request being served. Statement ids are {@code scope << 24 | n}: no two requests share a scope,
    * so an id says whose it is, and a request that needs more ids takes another scope.
    */
   private final class Request implements Mailbox.Admission {
@@ -287,6 +287,12 @@ final class Dispatcher {
     mb.send(Wire.READY, status, 0, 0, 0, w);
   }
 
+  /**
+   * The main thread's loop, after READY: serves top-level requests one after another and never
+   * returns (the worker ends by exiting). Between requests it may give memory back: a full GC and
+   * malloc_trim after a RESET when no request comes within IDLE_GC_NS, and the idle trim of a
+   * worker with Python (IDLE_TRIM_NS).
+   */
   void loop() {
     while (true) {
       // After a RESET: the full GC gives memory back to a worker that now waits for a session.
@@ -1033,7 +1039,9 @@ final class Dispatcher {
    * <p>The RESULT of a PREPARE or CALL carries all console output no RESULT carried yet. A value
    * that does not convert, or a RESULT that would be larger than a worker's message may be, turns
    * into an error of language MLE-Type; before that, console output is cut to the end of each
-   * stream. The RESULT of DROP, RESET and OPTIONS is one chunk: its Error loses its frames to fit.
+   * stream. An OutOfMemoryError while writing an OK RESULT gives status EXHAUSTED with the TAINTED
+   * flag, and fit() then drops the MLE-Type marker to "" (it belongs only to GUEST_ERROR). The
+   * RESULT of DROP, RESET and OPTIONS is one chunk: its Error loses its frames to fit.
    */
   private void result(Request q, int status, Object ret, Values.ParamType retType, ErrorInfo error, int[] outIndexes,
       Object[] outs, Values.ParamType[] types, List<String> findings) {

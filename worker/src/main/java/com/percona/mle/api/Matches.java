@@ -53,8 +53,8 @@ public final class Matches {
   // ------------------------------------------------------------ ranked lists
 
   /**
-   * A ranked list, best first, from ids and their scores (similarities: higher is better); index(i)
-   * is i. For a SQL result: {@code Matches.of(ids, scores)}.
+   * A ranked list from ids and their scores (similarities: higher is better), given in rank order,
+   * best first (not sorted here); index(i) is i. For a SQL result: {@code Matches.of(ids, scores)}.
    */
   public static Matches of(long[] ids, float[] scores) {
     return of(ids, scores, false);
@@ -147,7 +147,9 @@ public final class Matches {
   /**
    * Weighted sum of normalized scores, by id: each list's scores are scaled to [0, 1] (min-max;
    * distances flipped, so 1 is the best of the list; all equal: 1), missing ids count 0; an id twice
-   * in a list counts once there, at its first place. Best first; ties as in {@link #fuse}. weights: one per list, finite and not negative.
+   * in a list counts once there, at its first place; a score that is not finite is left out, as a
+   * missing id. Best first; ties as in {@link #fuse}. weights: one per list, finite and not
+   * negative.
    */
   public static Matches blend(Matches[] lists, double[] weights) {
     return blend(lists, weights, "minmax");

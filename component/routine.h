@@ -185,7 +185,9 @@ const char *worker_language(unsigned bit);
 /** A new routine id (also for mle_eval's snippets). */
 uint64_t next_routine_id();
 
-/** Display name of a worker error language ("js" -> "JavaScript"). */
+/** Display name of a worker error language ("js" -> "JavaScript"). A name
+    it does not know is returned as it is: a pointer into worker_language,
+    valid while that string lives unchanged. */
 const char *display_language(const std::string &worker_language);
 
 /** INT, VARCHAR, ... for a MYSQL_SP_ARG_TYPE_* value ("" if unknown). */

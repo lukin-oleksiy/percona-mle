@@ -20,10 +20,10 @@ package com.percona.mle.worker;
 /**
  * Entry of the MLE JVM worker, called by mle_worker (JNI) after the lockdown.
  *
- * <p>System properties: mle.class (worker class name for READY), mle.spin (spin iterations
- * before sleeping on the futex, default 2000), mle.prewarm (comma list of java, js, python,
- * numpy: loaded before READY; vectors: the vector helper, warmed up after READY while idle),
- * mle.python.venv.
+ * <p>System properties: mle.spin (spin iterations before sleeping on the futex, default 2000),
+ * mle.prewarm (comma list of java, js, context, python, numpy: loaded before READY; vectors: the
+ * vector helper, warmed up after READY while idle), mle.python.venv. READY's worker_class is
+ * always "jvm" (Dispatcher).
  */
 public final class Main {
   private Main() {}
@@ -74,7 +74,8 @@ public final class Main {
         info = why.toString();
         t.printStackTrace();
       }
-      // The statistics are this thread's from here on (and the memory, while calls run).
+      // From here on the mle-memory thread writes the statistics while calls run (and watches
+      // the memory); this thread writes them only when idle (READY, after RESET, idle trims).
       if (status == Wire.OK) MemoryWatch.start(mb);
       d.ready(status, info);
       // A worker that cannot serve exits after its failed READY (§2 step 5).

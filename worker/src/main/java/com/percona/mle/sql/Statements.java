@@ -31,9 +31,9 @@ import java.util.Map;
  * direct statement and its home is CLOSED. Only ids that are not CLOSED are kept.
  *
  * <p>One round trip is an {@link Exchange}: {@link #begin} before the SQL message is sent, then
- * exactly one of error, ok, rows or end for the reply, which moves the id to its next state. Of a
- * reply the worker checks only its kind ({@link Exchange#accepts}); the rest is the host's to get
- * right (§1).
+ * exactly one of error, ok, rows or end for the reply, which moves the id to its next state (or
+ * closed, which ends an exchange without a reply: the worker closed the id itself). Of a reply the
+ * worker checks only its kind ({@link Exchange#accepts}); the rest is the host's to get right (§1).
  *
  * <p>The tracker also keeps the values of a prepared statement's last execution: the host takes
  * all values with every execution, so the API's partial re-binding is done here ({@link #bind}).
@@ -58,6 +58,7 @@ public final class Statements {
 
   public enum State { CLOSED, IDLE, ROWS, NEXT }
 
+  /** An id that is not CLOSED: its kind (prepared or direct, to the client or not) and state. */
   private static final class Statement {
     final boolean prepared;
     final boolean toClient;
@@ -161,7 +162,10 @@ public final class Statements {
       };
     }
 
-    /** Whether a ROWS reply is the first batch of its result set (it carries the columns). */
+    /**
+     * Whether a ROWS reply is the first batch of its result set: it carries the columns, except a
+     * prepared id's, which may come without them (§10.3, {@link #columns}).
+     */
     public boolean firstBatch() {
       return action != FETCH;
     }
@@ -188,7 +192,11 @@ public final class Statements {
       if (allowed) home(s);
     }
 
-    /** The reply is OK. */
+    /**
+     * The reply is OK: CLOSE closes the id, PREPARE opens it IDLE, and an execution or NEXT_RESULT
+     * moves it to NEXT if moreResults, else home. lastRow: of EXECUTE_MANY, the values of its last
+     * row, which become the statement's bound values; null if none.
+     */
     public void ok(boolean moreResults, Object[] lastRow) {
       switch (action) {
         case CLOSE -> open.remove(id);

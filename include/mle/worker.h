@@ -61,8 +61,10 @@ namespace mle {
 using wire::Status;
 
 /** How a request ended in the host (§11.3). The first five are the status
-    of the worker's RESULT (§9.4) with the same values; the others are the
-    host's own. */
+    of the worker's RESULT (§9.4) with the same values; the host also gives
+    two of them itself: kInterrupted for a request it did not send because
+    of a kill (or a READY wait that a kill ended), kGuestError for a
+    returned value that is not finite. The others are the host's own. */
 enum class Outcome : uint32_t {
   kOk = 0,
   kGuestError = 1,
@@ -72,7 +74,8 @@ enum class Outcome : uint32_t {
   /** The worker exited or was killed by a signal; also: the worker was
       retired earlier and cannot be used. */
   kDied,
-  /** The host ended the worker after the grace period (§11.1). */
+  /** The host ended the worker after the grace period (§11.1); also: the
+      worker ended by itself after an interrupt was requested (§11.4). */
   kKilled,
   /** The worker broke the protocol and was ended. */
   kViolation,
@@ -184,15 +187,22 @@ class CallHooks {
     return true;
   }
   virtual void sql_bytes_release(uint64_t bytes) { (void)bytes; }
-  /** True once the session was killed or its statement ran out of time;
-      polled at every bounded sleep and after every message of the worker. */
+  /** True once the session was killed or its statement ran out of time.
+      Looked at once before an interruptible top-level request (PREPARE,
+      CALL, PARSE_LIBRARY) is sent, then polled through that request's
+      hooks, nested requests included, at every bounded sleep and after
+      every message of the worker until the interrupt is noticed; before
+      READY, by wait_ready() at every bounded sleep. Never for DROP, RESET
+      or OPTIONS, nor through a nested request's hooks. */
   virtual bool killed() { return false; }
   /** The worker has not posted within the spin time: from now on the host
       sleeps in bounded sleeps (§4.3) until it does. Called once per wait,
       before the first sleep, and followed by a look for a kill: the hook
       may set up a faster way to notice one (a kill handler) that a short
       request does not need. (sql() runs on the hooks' side: they set it up
-      there themselves if a statement needs it.) */
+      there themselves if a statement needs it.) Called on the hooks of the
+      request that waits (a nested request's own), and not before READY;
+      DROP, RESET and OPTIONS wait without the caller's hooks. */
   virtual void sleeping() {}
   /** A database library the routine imports (§9.10); by default REFUSED.
       Not called once an interrupt was noticed. Must not use the Worker. */
@@ -251,16 +261,20 @@ class Worker {
   }
 
   /** Waits for READY (§9.1) until timeout_ms from now. kOk; kInternal (the
-      worker reported that it cannot serve; *error is its info);
-      kIncompatible (another major version, or language is not empty and
-      not among the worker's); kViolation, kDied, kTimedOut; kInterrupted
-      when hooks->killed() became true first. After anything but kOk the
-      worker is ended. */
+      worker reported that it cannot serve; *error is "the MLE worker failed
+      to start: " and its info); kIncompatible (another major version, or
+      language is not empty and not among the worker's); kViolation, kDied,
+      kTimedOut; kInterrupted when hooks->killed() became true first. After
+      any of these but kOk the worker is ended. A worker that is no longer
+      usable gives kDied; a second call, after READY, gives kRefused and
+      leaves the worker as it is. */
   Outcome wait_ready(int timeout_ms, ReadyMsg *ready, std::string *error,
                      CallHooks *hooks = nullptr, std::string_view language = {});
 
   /** PREPARE (§9.2). The RESULT goes to *result; *error says why for every
-      outcome but kOk. After anything but kOk the id is not prepared. */
+      outcome but kOk. After a PREPARE that was sent and did not answer OK
+      the id is not prepared; kRefused (nothing sent) leaves the id as it
+      was. */
   Outcome prepare(const PrepareMsg &routine, CallHooks &hooks,
                   ResultMsg *result, std::string *error);
 
@@ -304,7 +318,9 @@ class Worker {
 
   /** The ERROR with this error_id, if it was sent during the top-level
       request in progress (or the last one) and is still held; else nullptr.
-      Valid until the next request. */
+      The host holds the last wire::kHeldErrors (16) in a ring: the entry is
+      overwritten once that many more ERRORs are sent, so read it before the
+      host sends another, and before the next request. */
   const HeldError *held_error(uint64_t error_id) const;
 
   /** True while OPTIONS answered OK and no RESET followed (§9.8). */
@@ -403,6 +419,17 @@ class Worker {
     bool check = false;
   };
 
+  /** Sends a request and serves the worker's SQL and LIBRARY messages
+      until its RESULT. At depth 0 it is a top-level request; a nested one
+      is PREPARE, CALL or DROP only, sent from inside CallHooks::sql of the
+      innermost request, at most wire::kMaxDepth + 1 levels deep. kRefused,
+      with nothing sent, for any other nesting, for an interruptible request
+      without options in force, and for a body over its limit. At top level
+      the DROPs that wait to be sent go out first (not before a RESET), and
+      an interruptible request of a session that is killed already is not
+      sent (kInterrupted). A nested request after the interrupt was noticed
+      is not sent either (kInterrupted); a PREPARE or DROP then leaves its
+      id not prepared, with its DROP waiting for top level. */
   Outcome request(const Request &q, CallHooks &hooks, ResultMsg *result,
                   std::string *error);
   /** The checks of §9.4 and of the request table of §9 on a decoded
@@ -450,6 +477,11 @@ class Worker {
   /** Ends the worker and makes it unusable; returns outcome. */
   Outcome fail(Outcome outcome, const std::string &why, std::string *error);
   Outcome died(std::string *error);
+  /** A wait of request op ended without a message: ends the worker and
+      gives the outcome. kDied, or kKilled when an interrupt was requested
+      before the worker died (some runtimes exit when interrupted, §11.4);
+      kKilled for a missed grace bound, kTimedOut for a missed deadline,
+      kViolation for a protocol error. */
   Outcome lost(Wait w, wire::Op op, const std::string &why, std::string *error);
   /** Keeps an ERROR the host sends, with its error_id (§10.8). */
   void hold_error(const SqlResultMsg &error);
@@ -500,11 +532,13 @@ class Worker {
   /** call_seq of the last top-level request sent. */
   uint64_t m_seq = 0;
   std::unordered_map<uint64_t, RoutineInfo> m_routines;
-  /** Ids whose nested PREPARE or DROP was not sent after an interrupt: a
-      top-level DROP goes out before the worker is used again (§11.1 step 2). */
+  /** Ids whose DROP was not sent: a nested PREPARE or DROP after an
+      interrupt was noticed (§11.1 step 2), or a drop() while the worker was
+      busy and no request could be sent. A top-level DROP of each goes out
+      before the worker's next top-level request (a RESET drops them all). */
   std::unordered_set<uint64_t> m_unsent_drops;
-  /** A nested DROP answered INTERNAL, or a RESULT had the TAINTED flag:
-      retire after the top-level request. */
+  /** A DROP, RESET or OPTIONS answered INTERNAL (§11.5), or a RESULT had
+      the TAINTED flag: retire after the top-level request. */
   bool m_retire_after_top = false;
   std::string m_retire_why;
 

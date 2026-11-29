@@ -23,7 +23,8 @@
   Ref owns a PyObject reference; Reader and Writer read and write message bodies with bounds
   checks. A message of the host that breaks the protocol ends the process (common::
   protocol_failure, §1). Python errors are the C++ exception PyErrorSet inside the module (a
-  Python exception is set) and become Python exceptions at the boundary (boundary<F>).
+  Python exception is set) and become Python exceptions at the boundary (boundary<F>). Every
+  function here makes or reads Python objects: call it with the GIL.
 */
 
 #ifndef MLE_CPYTHON_CODEC_HPP

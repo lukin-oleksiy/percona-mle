@@ -389,6 +389,8 @@ class Libraries {
    that recorded at their start an account of their principal that did not
    exist (protocol §1, Appendix A). A change of a global variable changes
    the epoch too. */
+// The server's classes (declared in its headers): not in the API documentation.
+/// @cond SERVER_CLASSES
 namespace Event_tracking_implementation {
 mysql_event_tracking_connection_subclass_t
     Event_tracking_connection_implementation::filtered_sub_events =
@@ -454,6 +456,7 @@ bool Event_tracking_global_variable_implementation::callback(
   return false;
 }
 }  // namespace Event_tracking_implementation
+/// @endcond
 
 IMPLEMENTS_SERVICE_EVENT_TRACKING_CONNECTION(mle);
 IMPLEMENTS_SERVICE_EVENT_TRACKING_AUTHENTICATION(mle);

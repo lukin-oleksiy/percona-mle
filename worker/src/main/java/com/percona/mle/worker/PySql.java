@@ -43,7 +43,7 @@ import org.graalvm.polyglot.proxy.ProxyObject;
 /**
  * The Python SQL API: Oracle's object model (the same Java core as JavaScript's) with snake_case
  * names (session.run_sql, result.fetch_one, row.get_field ...; the camelCase names work too) and
- * the globals session, mysql and SqlError in every Python routine.
+ * the globals session, mysql, SqlError, import_library and import_js in every Python routine.
  *
  * <p>Values: int (all integers, exact), float, decimal.Decimal (float with decimalType NUMBER),
  * str, bytes, JSON parsed (dict, list ...), datetime.date, datetime.datetime (DATETIME naive; TIMESTAMP
@@ -321,12 +321,13 @@ final class PySql implements GuestSql.Lang {
     return e;
   }
 
-  /** snake_case (run_sql) as the API's camelCase (runSql); names starting with _ unchanged. */
+  /** A GPyRow (row['label'] works). */
   @Override
   public Object row(com.percona.mle.sql.Row row) {
     return new GuestSql.GPyRow(this, row);
   }
 
+  /** snake_case (run_sql) as the API's camelCase (runSql); names starting with _ unchanged. */
   @Override
   public String member(String name) {
     if (name.indexOf('_') < 0 || name.startsWith("_")) return name;
@@ -531,6 +532,11 @@ final class PySql implements GuestSql.Lang {
 
   // ------------------------------------------------------------ values
 
+  /**
+   * A raw value as a Python value: int, float (FLOAT too), Decimal (float under decimalType
+   * NUMBER), str, bytes, parsed JSON, a VECTOR's numpy array (array.array('f') without numpy),
+   * date, datetime and timedelta (an aware datetime for TIMESTAMP, None for the zero one).
+   */
   @Override
   public Object value(Object raw, Column c, SqlOptions o) {
     return switch (raw) {
@@ -636,6 +642,12 @@ final class PySql implements GuestSql.Lang {
     zoneName = name;
   }
 
+  /**
+   * A Python argument as a Java value to bind: None as null, bool as 1 or 0, int as Long or
+   * BigInteger, float, Decimal, str, bytes-like as byte[], numpy arrays and array.array as float[],
+   * list/tuple/dict as MleJson, and date, datetime (naive: LocalDateTime; aware: Instant), time and
+   * timedelta as java.time values. Java values pass unchanged; a mysql.arg() value is refused.
+   */
   @Override
   public Object param(Object v) {
     if (!(v instanceof Value x)) return v;  // a Java value
@@ -662,7 +674,8 @@ final class PySql implements GuestSql.Lang {
       case 9 -> new MleJson(p.asString());
       case 10 -> new BigDecimal(p.asString());
       case 11 -> LocalDateTime.parse(p.asString());
-      // An aware datetime is an instant: a TIMESTAMP (out of its range: an error, Values).
+      // An aware datetime is an instant: a TIMESTAMP; out of its range a DATETIME of its local
+      // time in the OPTIONS zone (Values).
       case 15 -> {
         long us = p.asLong();
         yield java.time.Instant.ofEpochSecond(Math.floorDiv(us, 1_000_000L), Math.floorMod(us, 1_000_000L) * 1000L);

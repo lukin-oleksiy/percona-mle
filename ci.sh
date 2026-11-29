@@ -7,13 +7,15 @@
 #
 #   ./ci.sh BUILD_DIR [--parallel N] [--skip-build] [--skip-unit] [--skip-mtr] [MTR_TEST ...]
 #
-# BUILD_DIR is a configured percona-mle build (cmake ... -DMLE_SERVER_BUILD=...; README "Build"):
-# it has runtime_output_directory/mle_*-t and the mtr wrapper. The tests run in a delegated cgroup
-# v2 (systemd-run --user --scope -p Delegate=yes), as the workers' memory and process limits need
-# one, and with skips turned into failures: no cgroup, no Landlock, or a worker kind that is not
-# built (CPython, V8) fails the run instead of passing it quietly. MTR_TEST names run only those.
+# BUILD_DIR is a configured percona-mle build (cmake ... -DMYSQL_SOURCE_DIR=<server source>
+# -DMYSQL_BUILD_DIR=<server build>; README "Build"): it has runtime_output_directory/mle_*-t and
+# the mtr wrapper. The build uses every CPU; --parallel is MTR's (default 4). The tests run in a
+# delegated cgroup v2 (systemd-run --user --scope -p Delegate=yes), as the workers' memory and
+# process limits need one, and with skips turned into failures: no cgroup, no Landlock, or a
+# worker kind that is not built (CPython, V8) fails the run instead of passing it quietly.
+# MTR_TEST names run only those.
 #
-# Exit status: 0 when everything passed, 1 when something failed, 2 for bad arguments.
+# Exit status: 0 when everything passed, 1 when something failed, 2 for bad arguments and --help.
 
 set -u
 usage() { sed -n '/^# ci.sh/,/^# Exit status/p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }

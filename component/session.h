@@ -28,7 +28,7 @@
 
   Workers and principals (docs/protocol.md §1). A worker has one security
   principal for its whole life: the account that owns the code and the
-  account whose rights the code runs with, both as priv_user@priv_host. The
+  account whose rights the code runs with, both as `priv_user@priv_host`. The
   server tells a routine's definer but not its SQL SECURITY, so the pair is
   (definer, account of the security context in force): for a routine that
   runs with its definer's rights both are the definer; for one that runs
@@ -103,7 +103,8 @@ class Session {
       statement's warnings. */
   bool parse(Routine &routine);
   /** mle_eval(language, code): what the snippet printed and its value; nullopt
-      after reporting an error. */
+      after reporting an error, and also, with no error, when it printed
+      nothing and has no value (SQL NULL). */
   std::optional<std::string> eval(unsigned language, const std::string &code);
   /** CREATE LIBRARY: syntax check in the account's worker; false after
       reporting the error (6113 "JavaScript> SyntaxError: ..."). */
@@ -116,8 +117,9 @@ class Session {
   void forget(const Routine &routine);
 
   /** mle_session_state(key): is_active, stdout, stderr, stack_trace,
-      stored_functions, stored_procedures, stored_programs; nullopt for an
-      unknown key. Without a session (s == nullptr) the empty state. */
+      traceback, last_output, stored_functions, stored_procedures,
+      stored_programs; nullopt for an unknown key. Without a session
+      (s == nullptr) the empty state. */
   static std::optional<std::string> state(const Session *s,
                                           const std::string &key);
   /** mle_session_reset('stdout' | 'stderr' | 'output'). */
@@ -138,7 +140,6 @@ class Session {
   }
   /** Programs prepared in this session's workers (Oracle: "active"). */
   bool has_programs() const { return !m_programs.empty(); }
-  /** The pid of the current principal's worker, or -1 (debug UDF). */
   /** The current principal's worker of kind (none: the JVM worker's, else any); -1 if none. */
   long worker_pid(std::optional<WorkerKind> kind = std::nullopt);
   /** Whether mle_set_session_state() may replace the session's options

@@ -22,8 +22,8 @@
   the same libmle_host the component uses, from an MLE directory (installed
   layout, defaults.h).
 
-    mle_harness --dir <mle dir> --java-home <GraalVM JDK> [--no-aot]
-                [--cgroup] <startup|calls|memory|all>
+      mle_harness --dir <mle dir> --java-home <GraalVM JDK> [--no-aot]
+                  [--cgroup] <startup|calls|memory|all>
 
   --cgroup: put workers into cgroup leaves (memory figures, limits); run
   under `systemd-run --user --scope -p Delegate=yes` for that.
@@ -83,7 +83,7 @@ std::string read_file(const std::string &path) {
   return s.str();
 }
 
-/** Moves this process into <own cgroup>/host so that the own cgroup can be
+/** Moves this process into `<own cgroup>/host` so that the own cgroup can be
     the base for worker leaves (it must hold no processes). */
 std::string prepare_cgroup() {
   std::string line = read_file("/proc/self/cgroup");

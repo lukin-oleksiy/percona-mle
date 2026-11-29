@@ -100,6 +100,7 @@ public final class Column {
     return c.collation();
   }
 
+  /** Whether the column is a signed number: a numeric type (YEAR and BIT too) without UNSIGNED. */
   public boolean isNumberSigned() {
     return NUMERIC.contains(c.type()) && !c.unsigned();
   }

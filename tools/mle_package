@@ -16,8 +16,9 @@
 """mle_package: third-party packages for MLE routines (component_mle).
 
 Run by the DBA on the database host, as an OS user who may write the package
-directory (mle.package_dir; default <mle.dir>/packages). mysqld and its
-workers only read it; regular database users cannot add packages.
+directory (mle.package_dir; --dir, default $MLE_PACKAGE_DIR, else
+<mle.dir>/packages). mysqld and its workers only read it; regular database
+users cannot add packages.
 
   mle_package [--dir DIR] install js     lodash@4.17.21 date-fns
   mle_package [--dir DIR] install python pandas networkx
@@ -25,6 +26,9 @@ workers only read it; regular database users cannot add packages.
   mle_package [--dir DIR] install cpython pandas         (the CPython worker)
   mle_package [--dir DIR] remove  js|python|cpython|java NAME...
   mle_package [--dir DIR] list
+
+A Java package is removed by its artifact (remove java commons-math3), not by
+group:artifact:version.
 
 Then, in mysqld: SELECT mle_packages_refresh();  (new workers see the change)
 
@@ -445,7 +449,8 @@ def remove(d, language, names):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dir", default=os.environ.get("MLE_PACKAGE_DIR", os.path.join(HERE, "packages")),
-                   help="the package directory (mle.package_dir)")
+                   help="the package directory (mle.package_dir); default: $MLE_PACKAGE_DIR, "
+                        "else <mle dir>/packages")
     p.add_argument("--graalpy",
                    help="GraalPy (with pip) for Python packages, of the workers' version; default: "
                         "a build tree's venv, else graalpy on PATH (the packages bring none)")

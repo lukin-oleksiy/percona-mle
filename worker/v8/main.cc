@@ -21,8 +21,8 @@
   mle_v8_worker: the MLE worker for LANGUAGE JS on V8, the distribution's V8 from libnode, as a
   bare isolate (no Node.js environment). Its worker_class is "v8" (docs/protocol.md, Appendix B.1).
 
-    mle_v8_worker [--class=<name>] [--heap-mb=<n>] [--packages=<dir>] [--icu-data=<dir>]... [--spin=<n>]
-                  [--message-mb=<n>] [--dumpable]
+      mle_v8_worker [--class=<name>] [--heap-mb=<n>] [--packages=<dir>] [--icu-data=<dir>]... [--spin=<n>]
+                    [--message-mb=<n>] [--dumpable]
 
   Started by mle_launcher like the other workers: Landlock, the cgroup and the descriptors (3 =
   the region, 4 = control socket) are in place. Here: PR_SET_DUMPABLE 0 unless --dumpable; the

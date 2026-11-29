@@ -27,7 +27,8 @@
   restarted when a setting that shapes workers changes while no session
   holds a worker; stopped at UNINSTALL.
 
-  No MySQL dependencies (libmle_host only). Thread-safe.
+  Uses the component's settings, error log and counters; no MySQL service
+  directly. Thread-safe.
 */
 
 #include <sys/types.h>
@@ -70,16 +71,17 @@ struct Settings {
   uint32_t pool_size = 2;
   /** Threads of the vector helper (com.percona.mle.api.Vectors) per worker. */
   uint32_t vector_threads = 4;
-  /** A Python worker idle this long in its session gives memory back (mle.idle_trim_ms); 0: never. */
+  /** A JVM worker with GraalPy set up, idle this long in its session,
+      gives memory back (mle.idle_trim_ms); 0: never. */
   uint32_t idle_trim_ms = 5000;
   /** AUTO, NONE or a cgroup v2 directory. */
   std::string cgroup_base = "AUTO";
   std::string dir;
   std::string java_home;
   /** What pool workers prepare before they are needed (15 §2, exp note 35):
-      none, or a list of python, numpy and vectors (parse_prewarm). */
+      none, or a list of js, python, numpy and vectors (parse_prewarm). */
   std::string pool_prewarm = "vectors";
-  /** Third-party packages installed by the DBA (14 §3); "": <dir>/packages. */
+  /** Third-party packages installed by the DBA (14 §3); "": `<dir>/packages`. */
   std::string package_dir;
 };
 
@@ -98,9 +100,10 @@ struct EngineState {
 };
 
 /**
-  Starts the engine (stopping a running one first). On failure the engine
-  is inactive, *error says why. *info describes the started engine for the
-  error log.
+  Starts a launcher with these settings and replaces the running engine once
+  it is up (kept workers end; workers held by sessions keep the old launcher
+  until released). On failure a running engine stays as it was; *error says
+  why. *info describes the started engine for the error log.
 */
 bool engine_start(const Settings &settings, std::string *error,
                   std::string *info);
@@ -116,9 +119,11 @@ EngineState engine_state(bool with_stats);
 long engine_workers_in_use();
 
 /**
-  mle_packages_refresh(): ends kept workers and restarts the launcher (its
-  pool) so that new workers see newly installed packages. False, with
-  *error, while sessions hold workers.
+  mle_packages_refresh(): ends kept workers and starts a new launcher (and
+  its pool) with the current settings, so that new workers see newly
+  installed packages. False, with *error, when the engine is not running,
+  while sessions hold workers, or when the new launcher does not start (the
+  running one then stays).
 */
 bool engine_refresh(std::string *error);
 
@@ -132,6 +137,13 @@ enum class AcquireError { kNone, kInactive, kLimit, kFailed, kIncompatible };
   identifier: "js", "python", "java") for a session, counted in
   engine_workers_in_use() until engine_release_worker(). At most max_workers
   at a time.
+
+  Takes a worker from the launcher's pool; if the launcher has died, starts
+  a new one with the same settings first (at most once a second after a
+  failed start). Waits up to 120 s for READY; hooks let a KILL end the wait.
+  nullptr with *why: kInactive (no engine; *error says why), kLimit
+  (max_workers held), kFailed (no worker, or it did not get READY; *error),
+  kIncompatible (see AcquireError).
 */
 std::unique_ptr<mle::Worker> engine_new_worker(WorkerKind kind, const std::string &language,
                                                uint32_t max_workers, int spin_us,
@@ -147,6 +159,12 @@ std::unique_ptr<mle::Worker> engine_new_worker(WorkerKind kind, const std::strin
   mle.worker_cache_timeout; 12 §17); otherwise it is destroyed (killed). A
   worker that recorded at its start an account of its principal that did
   not exist is given back without its principal: never kept (protocol §1).
+
+  Not kept either: a worker of an older engine (a new launcher started since
+  it was taken), one whose principal had an account dropped, renamed or
+  possibly created since the session's mark, and any worker while
+  mle.worker_cache_size is 0. RESET runs on the caller's thread, which waits
+  for its answer.
 */
 void engine_release_worker(std::unique_ptr<mle::Worker> worker, WorkerKind kind = WorkerKind::kJvm,
                            const std::string &principal = "",
@@ -160,7 +178,9 @@ void engine_session_end(uint64_t mark);
 /**
   A kept worker of this principal and kind that runs language (READY, reset:
   it has no options in force), counted like engine_new_worker()'s; nullptr if
-  none (or at max_workers).
+  none (or at max_workers). While another session's worker of the same
+  principal is being reset to be kept, waits for it, up to 1 s. A kept
+  worker that has died is destroyed and gives nullptr.
 */
 std::unique_ptr<mle::Worker> engine_reuse_worker(const std::string &principal, WorkerKind kind,
                                                  const std::string &language,
@@ -179,8 +199,9 @@ void engine_forget_account(const std::string &principal);
     (protocol §1, Appendix A: "Accounts that change"); no other. */
 void engine_account_created();
 
-/** How many accounts were dropped, renamed or created so far; it only
-    grows. Lock-free. */
+/** How many account changes were seen so far: one per account dropped or
+    renamed, one per CREATE USER, CREATE ROLE or RENAME USER statement
+    (failed ones too); it only grows. Lock-free. */
 uint64_t engine_forgets();
 /** Whether a worker of the principal must be retired: an account of it was
     dropped or renamed after the count of engine_forgets() was since, or,
@@ -198,9 +219,10 @@ long engine_memory_used_percent();
 std::string system_time_zone();  // time_zone.hpp
 
 /**
-  mle.cgroup_base = AUTO: the parent of mysqld's cgroup, if it is delegated
-  to mysqld (writable) and has no processes of its own (systemd Delegate=yes
-  with DelegateSubgroup=). Otherwise "" and *why.
+  mle.cgroup_base = AUTO: the parent of mysqld's v2 cgroup; nothing is checked
+  here, mle_launcher checks delegation (writable, no processes of its own:
+  systemd Delegate=yes with DelegateSubgroup=). "" and *why in the root
+  cgroup or outside v2.
 */
 std::string auto_cgroup_base(std::string *why);
 

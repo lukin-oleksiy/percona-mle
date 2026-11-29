@@ -26,7 +26,7 @@
 # NAME: at most 14 characters. Needs sudo -n (ip, tc, nsenter).
 set -e
 cmd=$1 name=$2
-[ -n "$cmd" ] && [ -n "$name" ] || { sed -n '17,27p' "$0"; exit 2; }
+[ -n "$cmd" ] && [ -n "$name" ] || { sed -n '17,26p' "$0"; exit 2; }
 [ ${#name} -le 14 ] || { echo "net.sh: NAME longer than 14 characters" >&2; exit 2; }
 case "$cmd" in
 up)

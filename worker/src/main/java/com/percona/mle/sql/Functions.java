@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 public final class Functions {
   private Functions() {}
 
-  /** Like RAND(): 0 <= v < 1. */
+  /** Like RAND(): {@code 0 <= v < 1}. */
   public static double rand() {
     return ThreadLocalRandom.current().nextDouble();
   }

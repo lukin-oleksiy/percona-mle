@@ -88,7 +88,8 @@ class Value {
   Tag tag() const { return m_tag; }
   bool is_null() const { return m_tag == Tag::kNull; }
 
-  /** Accessors; the tag must match (checked by std::get). */
+  /** Accessors; the stored type must match (std::get throws
+      std::bad_variant_access); the tag is not checked. */
   int64_t as_i64() const { return std::get<int64_t>(m_data); }
   uint64_t as_u64() const { return std::get<uint64_t>(m_data); }
   double as_f64() const { return std::get<double>(m_data); }

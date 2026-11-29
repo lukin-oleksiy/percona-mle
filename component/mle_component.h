@@ -93,8 +93,8 @@ bool parse_languages(std::string_view text, unsigned *bits);
 /** Debug builds with mle.debug_test_worker ON: the language TEST and its worker. */
 bool test_worker_enabled();
 
-/** Parses mle.pool_prewarm: "none", or a comma list of python, numpy and
-    vectors (any case, spaces around items). On success *normalized is
+/** Parses mle.pool_prewarm: "none", or a comma list of js, python, numpy
+    and vectors (any case, spaces around items). On success *normalized is
     "none" or the items lowercase, in that order, without repeats. */
 bool parse_prewarm(std::string_view text, std::string *normalized);
 
@@ -109,7 +109,8 @@ struct Counters {
   std::atomic<long> procedures{0};
   /** Largest routine body seen. */
   std::atomic<long> program_bytes_max{0};
-  /** Sessions with a worker, and the most at a time (W4). */
+  /** Sessions with MLE state (used MLE, still connected), and the most at
+      a time (W4). */
   std::atomic<long> sessions{0};
   std::atomic<long> sessions_max{0};
   /** Threads running a routine, and the most at a time (W4). */
@@ -193,7 +194,9 @@ void statement_ended(const char *sql_command);
 bool register_status();
 void unregister_status();
 
-/* udfs.cc: mle_session_state, mle_session_reset, mle_set_session_state. */
+/* udfs.cc: mle_session_state, mle_session_reset, mle_set_session_state,
+   mle_eval, mle_packages, mle_packages_refresh; debug builds also
+   mle_debug_worker_pid. */
 bool register_udfs();
 bool unregister_udfs();
 

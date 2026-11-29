@@ -34,17 +34,24 @@ int landlock_abi();
 
 /** Child side, between clone and exec, at Landlock ABI kMinLandlockAbi or
     later: restricts the process to reading the system paths, the class's
-    read paths, its own /proc/<pid> and cgroup leaf, executing below the
+    read paths, its own `/proc/<pid>` and cgroup leaf, executing below the
     class's exec paths and the system library paths, and writing /dev/null.
-    Returns 0 or an errno value. */
+    A system directory that holds one of the class's hidden paths is
+    allowed entry by entry, without the hidden path; an entry that is a
+    symbolic link gets no rule. Also denies TCP bind and connect, sets the
+    abstract unix socket and signal scopes, and allows writing below
+    MLE_DEBUG_WRITE_DIR when mysqld's environment sets it to an absolute
+    path. Sets no_new_privs. Returns 0 or an errno value. */
 int apply_landlock(const ClassConfig &c, const std::string &leaf);
 
 // ---------------------------------------------------------------- cgroup
 
 /** Prepares base for worker leaves: it must be a cgroup v2 directory with
     no processes of its own and the memory and pids controllers available;
-    enables them for children and removes stale leaves (mle-w*). Returns an
-    empty string or why base cannot be used. */
+    enables them for children and removes stale leaves
+    (`mle-<pid>-w<id>`): those of launchers that are gone, or of an earlier
+    launcher with this one's pid, when they are empty. Returns an empty
+    string or why base cannot be used. */
 std::string cgroup_prepare(const std::string &base);
 
 /** Creates the leaf of worker id with the class's limits; returns its path

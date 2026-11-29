@@ -272,6 +272,7 @@ public final class VectorSet {
     return view(keep);
   }
 
+  /** {@link #exclude(long[])} for a JavaScript or Python array of ids. */
   public VectorSet exclude(Object ids) {
     return exclude(GuestVectors.longs(ids, "the ids"));
   }
@@ -384,10 +385,12 @@ public final class VectorSet {
     return new Matches(index, score, id, m == VectorEngine.EUCLIDEAN);
   }
 
+  /** {@link #nearestGroups(float[], int, int, Vectors.Metric)} with the metric by name. */
   public Matches nearestGroups(float[] query, int groups, int perGroup, String metric) {
     return nearestGroups(query, groups, perGroup, Vectors.Metric.of(metric));
   }
 
+  /** {@link #nearestGroups(float[], int, int, Vectors.Metric)} for a JavaScript or Python query. */
   public Matches nearestGroups(Object query, int groups, int perGroup, String metric) {
     return nearestGroups(GuestVectors.vector(query, "the query"), groups, perGroup, Vectors.Metric.of(metric));
   }
@@ -512,7 +515,7 @@ public final class VectorSet {
   /**
    * k-means into k clusters ('euclidean', or 'cosine' for spherical k-means), at most
    * maxIterations updates, seeded with java.util.Random(seed): the same input gives the same
-   * clusters.
+   * clusters. k at most the set's size; a NaN or infinite value is an error.
    */
   public Clusters kmeans(int k, String metric, int maxIterations, long seed) {
     if (rows.length == 0) throw new IllegalArgumentException("the set is empty");

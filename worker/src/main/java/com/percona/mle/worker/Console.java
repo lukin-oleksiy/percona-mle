@@ -50,6 +50,7 @@ final class Console {
     }
   }
 
+  /** Points System.out and System.err at the capture streams (UTF-8, autoflush). */
   void install() {
     System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8));
     System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
@@ -95,11 +96,13 @@ final class Console {
     return c;
   }
 
+  /** The captured stdout (at most its last LIMIT bytes), flushed first; the capture is emptied. */
   byte[] takeOut() {
     System.out.flush();
     return out.take();
   }
 
+  /** The captured stderr (at most its last LIMIT bytes), flushed first; the capture is emptied. */
   byte[] takeErr() {
     System.err.flush();
     return err.take();

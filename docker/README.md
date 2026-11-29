@@ -21,15 +21,22 @@ image's `<name>:<tag>` (`percona-mle-tools:dev`): mle_package with npm, Maven an
 
     docker/run.sh start          # the server; prints the accounts and how to connect
     docker/run.sh sql            # the mysql client as the application account (also: run.sh sql < file.sql)
+    docker/run.sh root           # the mysql client as root (also: run.sh root --force < file.sql)
     docker/run.sh status | logs | stop | rm
 
 `run.sh` needs only docker and the image, nothing else of this repository: it can be handed out with the image. It
 keeps the data in a volume (`mle-data`), publishes the port on this host only (`MLE_BIND=0.0.0.0` for other hosts),
 generates the passwords it is not given (`run.sh status` shows them) and takes its settings from the environment
-(`MLE_IMAGE`, `MLE_NAME`, `MLE_PORT`, `MLE_MEMORY`, `MLE_PRIVILEGED=yes`; see its head). What it runs is:
+(`MLE_IMAGE`, `MLE_NAME`, `MLE_PORT`, `MLE_MEMORY`, `MLE_PRIVILEGED=yes`; see its head). What it runs is (the
+passwords reach docker through its environment and a label file, never its command line):
 
-    docker run -d --name mle -e MYSQL_ROOT_PASSWORD=secret -m 8g \
-      -v mle-data:/var/lib/mysql percona-mle:dev
+    MYSQL_ROOT_PASSWORD=... MLE_APP_PASSWORD=... \
+    docker run -d --name mle -m 8g -p 127.0.0.1:3306:3306 -v mle-data:/var/lib/mysql \
+      -e MYSQL_ROOT_PASSWORD -e MLE_APP_USER=app -e MLE_APP_PASSWORD --label-file <passwords> \
+      percona-mle:dev
+
+`demo/` holds the SQL of five demos: `run.sh root --force < demo/N-setup.sql`, then `demo/N-demo.sql` as the
+application account (`run.sh sql`; its head says how).
 
 ## Publish
 
@@ -39,8 +46,10 @@ generates the passwords it is not given (`run.sh status` shows them) and takes i
 
 Elsewhere: `MLE_IMAGE=registry.example.com/team/percona-mle:0.1 docker/run.sh start`.
 
-First start: initializes the datadir, installs component_mle and component_lang_router, grants the MLE privileges
-to root (and to `MLE_APP_USER`, optional, on its database). Passwords and names may hold any character. While
+First start: initializes the datadir, installs component_mle and component_lang_router, sets the root password
+(`MYSQL_ROOT_PASSWORD`, also for `root@'%'`, which it creates; or `MYSQL_ALLOW_EMPTY_PASSWORD=yes`), grants the
+MLE privileges to root and to `MLE_APP_USER` (optional; it also gets all privileges on its database,
+`MLE_APP_DATABASE`, default its name). Passwords and names may hold any character. While
 that runs, `/var/lib/mysql/.mle-first-start` exists; a data directory that still has the file is one whose first
 start failed half way, and the container refuses to start on it: start again with an empty volume.
 

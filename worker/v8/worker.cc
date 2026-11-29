@@ -224,7 +224,7 @@ void native_compile_function(const v8::FunctionCallbackInfo<Value> &info) {
 namespace {
 
 /** ICU's data for a libnode with ICU of its own (the RHEL family's nodejs-libs: small data built
-    in, the full data in /usr/share/node-<major>/icudata, package nodejs-full-i18n). Node points ICU
+    in, the full data in `/usr/share/node-<major>/icudata`, package nodejs-full-i18n). Node points ICU
     there when it starts; an embedder must too, or Intl (and V8's date formatting) stops the
     process with a fatal error. A libnode that uses the system's ICU (Debian, Ubuntu) needs none. */
 void setup_icu(const std::vector<std::string> &dirs) {

@@ -13,10 +13,11 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
-# Percona MLE: GraalVM-based multi-language stored programs (JavaScript,
-# Python, Java) for Percona Server, run out of process (worker processes
-# started by a launcher). Linux only. A separate product, built against a
-# configured Percona Server source tree (22-separate-product.md):
+# Percona MLE: multi-language stored programs (JavaScript, Python, Java) for
+# Percona Server, run out of process (worker processes started by a
+# launcher): on GraalVM, and on CPython and V8 workers. Linux only. A
+# separate product, built against a configured Percona Server source tree
+# (22-separate-product.md):
 #
 #   cmake -DMYSQL_SOURCE_DIR=<server source> -DMYSQL_BUILD_DIR=<server build> \
 #         [-DMLE_JAVA_HOME=<GraalVM JDK 25>] <percona-mle>
@@ -43,6 +44,7 @@ ADD_SUBDIRECTORY(worker)
 ADD_SUBDIRECTORY(worker/cpython)
 ADD_SUBDIRECTORY(worker/v8)
 ADD_SUBDIRECTORY(harness)
+ADD_SUBDIRECTORY(docs)
 
 # The build tree gets the installed layout (include/mle/defaults.h) as
 # symlinks in <build>/plugin_output_directory/mle, so component_mle finds

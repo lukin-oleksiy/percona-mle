@@ -163,7 +163,7 @@ public final class Train {
       throw new IllegalStateException("training request of op " + op + " failed: status " + status);
   }
 
-  /** A Type (§7.1) of the tag, without a SQL type name. */
+  /** A Type (§7.4) of the tag, without a SQL type name. */
   private static void type(MessageWriter w, int tag) {
     w.u8(tag);
     w.bool(false);

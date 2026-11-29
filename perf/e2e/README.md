@@ -36,8 +36,9 @@ connection first warms up until the medians of two batches in a row agree within
 requests; `--quick`: 150–400, then 100 requests, 50 each with several clients). Clients and the server share the machine.
 
 Network: the clients run in a network namespace whose veth pair delays the server's packets by 1 ms
-(`netem`; a round trip ~1.1 ms), as an application server on a LAN. Without `sudo -n` (or with
-`--net loopback`) they use loopback, which hides what MLE saves in round trips; the results say which.
+(`netem`, `--delay-ms`; a round trip ~1.1 ms), as an application server on a LAN. Without `sudo -n`
+(or with `--net loopback`) they use loopback, which hides what MLE saves in round trips; the results
+say which.
 
 Results: `e2e.<case>.<client>.<variant>.p50_ms`, `.p95_ms`, `.qps` (one client) and `.c<N>_p50_ms`,
 `.c<N>_p95_ms`, `.c<N>_qps` (N clients), with an `environment` block (CPU, memory, kernel, OS, governor,
@@ -68,11 +69,12 @@ perf/e2e/e2e.py --server ../BUILD-release --mle ../BUILD-mle-release --json e2e.
 
 The first run makes the data directory (a few minutes) in `<work>` (default `<MLE build>/perf-e2e`);
 later runs reuse it while `setup.sql` and `client/Rerank.java` stay the same (otherwise delete
-`<work>/data` and `<work>/setup.sha1`). The full run takes about 8 minutes on a 16-CPU laptop (`--wait-quiet` first waits for a load average below 1.5); `--quick` (fewer requests and
-less warm-up, for checking the tool) ~5. `--cases chatty,wb200` or `--only 'python\.(app|cpython)'`
-measure a part; `--no-concurrency` one client only. The server uses port 13994 (`--port`); the
-namespace is `e2e<port>` with `10.213.94.0/24` (`--subnet`), removed at the end (`net.sh down e2e13994`
-by hand after a crash).
+`<work>/data` and `<work>/setup.sha1`). The full run takes about 8 minutes on a 16-CPU laptop
+(`--wait-quiet` waits for a load average below 1.5 before the measurements); `--quick` (fewer requests
+and less warm-up, for checking the tool) ~5. `--cases chatty,wb200` or `--only 'python\.(app|cpython)'`
+measure a part; `--no-concurrency` one client only; `--timeout` (900) is the seconds a measurement may
+take. The server uses port 13994 (`--port`); the namespace is `e2e<port>` with `10.213.94.0/24`
+(`--subnet`), removed at the end (`net.sh down e2e13994` by hand after a crash).
 
 Files: `e2e.py` (the driver), `setup.sql` (data and routines; the `LANGUAGE CPYTHON` copies are made
 from the `LANGUAGE PYTHON` procedures), `client/E2E.java`, `client/Rerank.java` (the shared logic),

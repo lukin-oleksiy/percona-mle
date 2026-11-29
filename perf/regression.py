@@ -16,7 +16,7 @@
 """Performance regression test of Percona MLE: two builds, side by side.
 
     perf/regression.py --server <server build> --base <MLE build> --new <MLE build>
-                       [--rounds 5] [--only REGEX] [--threshold 5]
+                       [--rounds 5] [--only REGEX] [--threshold 5] [--settle 20]
                        [--work DIR] [--port 13997] [--wait-quiet] [--json FILE]
 
 Runs the cases of perf/setup.sql (the call path, values of every kind, SQL

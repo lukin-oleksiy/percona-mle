@@ -47,7 +47,9 @@ import jdk.incubator.vector.VectorSpecies;
  * codes lose recall below about 256 dimensions, and when the vectors are not centred.
  *
  * <p>Threads: the scan is split over the vector pool like {@link VectorSet#nearest}; candidates
- * are ranked by score then position, so results do not depend on the number of threads.
+ * are ranked by score then position, so results do not depend on the number of threads. int8
+ * scores sum the lanes with reduceLanes, whose order is unspecified: the interpreter and compiled
+ * code may differ in the last bit, and so may the order of near-ties.
  */
 public final class QuantizedSet {
   static final VectorSpecies<Float> SP = VectorEngine.SP;
@@ -340,6 +342,7 @@ public final class QuantizedSet {
     return nearest(GuestVectors.vector(query, "the query"), k, metric);
   }
 
+  /** {@link #nearest(float[], int, String, int)} for a JavaScript or Python query. */
   public Matches nearest(Object query, int k, String metric, int oversample) {
     return nearest(GuestVectors.vector(query, "the query"), k, metric, oversample);
   }

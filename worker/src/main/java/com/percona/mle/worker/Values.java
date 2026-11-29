@@ -41,13 +41,17 @@ import java.time.ZonedDateTime;
  * into a routine's parameter type; {@link #writeAs} turns a routine's result into the declared
  * SQL type.
  *
- * <p>What the host sends is checked against §7.2 (a value outside its domain is a protocol
- * failure); what guest code gives is checked before it is written, so that the worker never sends
- * a value outside its domain: such a value is a ConversionException.
+ * <p>Host values are decoded by their tag and trusted to be in their domain (§1). Guest values are
+ * checked before they are written (ConversionException), except float finiteness, which the host
+ * checks (§7.2).
  */
 final class Values {
   private Values() {}
 
+  /**
+   * A value that cannot be converted: a guest value with no form in the SQL type it is written as,
+   * or a host value with no Java equivalent (a zero date or TIMESTAMP). The message says why.
+   */
   static final class ConversionException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 

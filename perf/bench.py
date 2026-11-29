@@ -34,8 +34,9 @@ Suites:
            AOT cache relocated (the JDK's default) against mapped at its own address (ours);
            js_lang's cost in mysqld. Needs sudo -n (workers are not dumpable).
 
-Times of statements are measured inside the server (SYSDATE(6)) in one session, after a warm-up
-that ends when two runs in a row are within 3 %; cold starts at the client (a new mysql process).
+Times of statements are measured inside the server (the statement's timer in performance_schema's
+history; SYSDATE(6) around it when that history is off) in one session, after a warm-up that ends
+when two runs in a row are within 3 %; cold starts at the client (a new mysql process).
 Release builds (RelWithDebInfo), a quiet machine and the CPU governor "performance" give stable
 numbers; the report states the machine. --quick: fewer runs, for checking the tool.
 """

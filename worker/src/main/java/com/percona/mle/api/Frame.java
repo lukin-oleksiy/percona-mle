@@ -41,9 +41,10 @@ import java.util.Locale;
  * <p>Every number is a double, BIGINT and DECIMAL values too: an integer beyond 2^53 (about 9e15)
  * or a DECIMAL of more than 15 digits is rounded to the nearest double. Two such values that
  * differ only in their last digits (64-bit ids: UUID_SHORT(), snowflake ids) become equal, fall
- * into one group of {@link #groupBy} and come back rounded from {@link #rows()} and {@link
- * #text}. Select such a column as text ({@code CAST(id AS CHAR)}) to keep it exact: it then
- * groups by its exact value.
+ * into one group of {@link #groupBy} and come back rounded from {@link #rows()}; {@link #text}
+ * and JSON write them as Java's Double.toString does ("1.2345678901234568E18": every number that
+ * is not a whole number below 1e15). Select such a column as text ({@code CAST(id AS CHAR)}) to
+ * keep it exact: it then groups by its exact value.
  *
  * <p>Time series (exp note 75): a DATE, DATETIME or TIMESTAMP column is text as MySQL prints it
  * (so {@link #text}, JSON and {@link #rows()} give MySQL's own format, which a DATETIME parameter
@@ -186,7 +187,10 @@ public final class Frame {
     return numbers(name).clone();
   }
 
-  /** A column as text (numbers formatted; missing: null). */
+  /**
+   * A column as text (missing: null). Numbers: a whole number below 1e15 without a fraction, any
+   * other as Java's Double.toString ("0.25", "1.0E15").
+   */
   public String[] text(String name) {
     int j = index(name);
     if (text[j] != null) return text[j].clone();
@@ -240,6 +244,7 @@ public final class Frame {
     return Stats.rolling(numbers(column), window, stat);
   }
 
+  /** {@link #rolling(String, int, String)} with a window needing only minPeriods values (1 to window). */
   public double[] rolling(String column, int window, String stat, int minPeriods) {
     return Stats.rolling(numbers(column), window, stat, minPeriods);
   }
@@ -383,7 +388,7 @@ public final class Frame {
 
   /**
    * This frame with the times of a DATE, DATETIME or TIMESTAMP column replaced by the start of
-   * their bucket (SQL's date_bin, time_bucket, DATE_BUCKET): width "<n> <unit>" with MySQL's
+   * their bucket (SQL's date_bin, time_bucket, DATE_BUCKET): width {@code "<n> <unit>"} with MySQL's
    * INTERVAL units, as '5 MINUTE', '1 HOUR', '1 WEEK', '1 MONTH'. Fixed widths start from
    * 2000-01-03 00:00:00, a Monday (weeks start on Monday, a width that divides a day at midnight);
    * MONTH, QUARTER and YEAR on the first day of a month. Then {@code groupBy(column)} gives
@@ -409,14 +414,19 @@ public final class Frame {
    * the last, the steps aligned as {@link #bucket}'s. A row on a step stays as it is; a new row
    * gets its values by method: 'null' leaves them missing, 'locf' carries each column's last value
    * forward, 'linear' interpolates numbers by time between the last and the next value (text: as
-   * locf). Rows between steps are not returned but count for locf and linear. Two rows at one
-   * time are an error: aggregate first ({@link #bucket}, then {@link #groupBy}).
+   * locf). Rows between steps are not returned but count for locf and linear; rows with a NULL
+   * time are left out. Two rows at one time are an error: aggregate first ({@link #bucket}, then
+   * {@link #groupBy}).
    */
   public Frame gapFill(String time, String step, String method) {
     return FrameTime.gapFill(this, time, step, method, null);
   }
 
-  /** {@link #gapFill(String, String, String)} for each value of a partition column (one series per sensor, per region). */
+  /**
+   * {@link #gapFill(String, String, String)} for each value of a partition column (one series per
+   * sensor, per region); the partitions in the result: NULL first, then ascending, as {@link
+   * #groupBy}.
+   */
   public Frame gapFill(String time, String step, String method, String partition) {
     if (partition == null) throw new IllegalArgumentException("the partition column must not be null");
     return FrameTime.gapFill(this, time, step, method, partition);

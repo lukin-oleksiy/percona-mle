@@ -34,13 +34,14 @@ package com.percona.mle.api;
  * <p>Results: {@link Matches}, best first: highest cosine similarity or dot product, lowest
  * Euclidean distance (ranked by the exact distance, not by |q|² + |r|² - 2q·r, which loses close
  * vectors far from the origin). A zero vector has cosine similarity 0 with everything; a NaN score
- * is never a match. Lengths, dot products and distances are summed in float, as the vectors are
- * (numpy on float32 arrays has the same range): a vector whose squared length underflows float
- * (every component below about 1e-19) counts as a zero vector, and components or differences
- * above about 1.8e19 overflow to Infinity (cosine then NaN, normalize a zero vector; rows at
- * different such distances tie). The JVM worker only. One query and a batch of queries are computed differently and may order near-ties
- * (equal to ~1e-7) differently; the number of threads never changes a result. A killed
- * statement stops the work within milliseconds.
+ * is never a match. Dot products, lengths and Euclidean distances are summed in float, as the
+ * vectors are (numpy on float32 arrays has the same range; manhattan, mean and sum in double): a
+ * vector whose squared length underflows float (every component below about 1e-19) counts as a
+ * zero vector, and components or differences above about 1.8e19 overflow to Infinity (cosine then
+ * NaN, normalize a zero vector; rows at different such distances tie). The JVM worker only. One
+ * query and a batch of queries are computed differently and may order near-ties (equal to ~1e-7)
+ * differently; the number of threads never changes a result. A killed statement stops the work
+ * within milliseconds.
  */
 public final class Vectors {
   private Vectors() {}
@@ -314,7 +315,10 @@ public final class Vectors {
     return VectorOps.dedup(rows, null, m, threshold, null);
   }
 
-  /** k-means of the rows: see {@link VectorSet#kmeans(int, String, int, long)}. */
+  /**
+   * k-means of the rows: see {@link VectorSet#kmeans(int, String, int, long)}. k at most the rows;
+   * a NaN or infinite value is an error.
+   */
   public static Clusters kmeans(float[][] rows, int k, String metric, int maxIterations, long seed) {
     if (VectorEngine.dimension(rows) == 0 && rows.length == 0) throw new IllegalArgumentException("no rows");
     return VectorOps.kmeans(rows, null, null, k, VectorEngine.code(Metric.of(metric)), maxIterations, seed);
@@ -437,6 +441,7 @@ public final class Vectors {
     return Pca.ofRows(rows, k);
   }
 
+  /** {@link #pca(float[][], int)} for JavaScript or Python rows. */
   public static Pca pca(Object rows, int k) {
     return pca(GuestVectors.matrix(rows, "the rows"), k);
   }
@@ -445,7 +450,8 @@ public final class Vectors {
 
   /**
    * Runs a query and keeps its vectors in Java: SELECT id, vector ... (an integer id, then a
-   * VECTOR), or SELECT vector ... (ids are then the row positions). Rows with a NULL vector are
+   * VECTOR), SELECT id, vector, label ... (labels for classify, withLabel and nearestGroups), or
+   * SELECT vector ... (ids are then the row positions). Rows with a NULL vector are
    * skipped ({@link VectorSet#skipped}). Runs SQL, so only in stored procedures (stored functions
    * cannot run SQL), on the routine's thread; the rows count towards mle.sql_result_max.
    */

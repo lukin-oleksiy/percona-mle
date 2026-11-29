@@ -81,7 +81,7 @@ namespace {
 
 std::atomic<uint64_t> g_library_epoch{1};
 
-/** The session's current schema in UTF-8 (§9.2: <eval>'s schema); empty without one. The server
+/** The session's current schema in UTF-8 (§9.2: `<eval>`'s schema); empty without one. The server
     gives it as a String of its own, which is freed here. */
 std::string current_schema(MYSQL_THD thd) {
   my_h_string handle = nullptr;

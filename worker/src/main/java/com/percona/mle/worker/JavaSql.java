@@ -23,8 +23,9 @@ import com.percona.mle.sql.ValueMapper;
 
 /**
  * Values for Java routines (Mle.session()): Long, BigInteger, Double, Float, BigDecimal, String,
- * byte[], MleJson, float[] (VECTOR), LocalDate, LocalDateTime, Duration (TIME); parameters as
- * Java values. A zero date cannot be read as a Java date (a conversion error).
+ * byte[], MleJson, float[] (VECTOR), LocalDate, LocalDateTime, Duration (TIME), Instant
+ * (TIMESTAMP); parameters as Java values. A zero date or the zero TIMESTAMP cannot be read as a
+ * Java value (a conversion error).
  */
 final class JavaSql implements ValueMapper {
   @Override

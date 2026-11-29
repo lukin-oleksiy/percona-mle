@@ -125,7 +125,10 @@ final class MessageReader {
     return b;
   }
 
-  /** A str: the host sends well-formed UTF-8, and the worker does not check it (§1). */
+  /**
+   * A str: the host sends well-formed UTF-8 (§1); the worker does not reject ill-formed bytes but
+   * decodes them with U+FFFD repair, as lstr.
+   */
   String str() {
     return Text.decodeRepairing(bytes());
   }

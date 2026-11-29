@@ -29,26 +29,26 @@ import java.util.concurrent.locks.LockSupport;
  * cgroup limit kills it. GraalPy's own remedies (its "Python GC" task, MaxNativeMemory) end in
  * System.gc() and do not see numpy's malloc.
  *
- * <p>While a top-level call runs, a thread reads the process's resident size every 10 ms; when it
- * has grown by a twentieth of the worker's memory limit (mle.memoryMax, from mle.memory_max) since
- * the last young GC it caused (or since the lowest size seen), it causes a young GC: it allocates
- * short-lived garbage until a weak reference to a fresh object is cleared. The JVM collects as it
- * always does when the young generation is full (~1 ms), which frees the numpy arrays that died
- * young. No System.gc() on the way: a forced full GC took 125-190 ms (250-800 ms under load) and
- * made one call in ~25 of a 16 MB fetch_columns stream that slow (exp note 45: p99 138 -> 22 ms).
- * Only as a last resort, when the size is still above 85 % of the limit after a young GC and has
- * grown by a twentieth of the limit since the last full GC (or the lowest size seen), it forces a
- * full GC: objects that reached the old generation hold their native memory until one runs, and
- * the JVM starts one only when its heap is full (a worker running many small numpy arrays was
- * killed without it, exp note 46). A call that holds much data steadily is not collected again
- * and again; the P2-P4 benchmarks stay at about half of the limit and never get there. Freed
- * arrays reach the system at once because workers run with a fixed malloc mmap threshold
- * (mle.malloc_mmap_threshold), and the launcher sets the cgroup's memory.high to 90 % of
- * memory.max (ClassConfig::memory_high, host/defaults.cc), so that the kernel throttles an
- * allocating thread instead of killing the worker.
- * Idle workers are left alone: RESET and the pool already trim them. The count goes to the host
- * with the worker's statistics (mle_worker_memory_gcs) and restarts at RESET. A check allocates
- * nothing: /proc/self/status is re-read through a file kept open, into a reused buffer.
+ * <p>While an interruptible top-level request runs (PREPARE, CALL, PARSE_LIBRARY), a thread reads
+ * the process's resident size every 10 ms; when it has grown by a twentieth of the worker's memory
+ * limit (mle.memoryMax, from mle.memory_max) since the last young GC it caused (or since the lowest
+ * size seen), it causes a young GC: it allocates short-lived garbage until a weak reference to a
+ * fresh object is cleared. The JVM collects as it always does when the young generation is full
+ * (~1 ms), which frees the numpy arrays that died young. No System.gc() on the way: a forced full
+ * GC took 125-190 ms (250-800 ms under load) and made one call in ~25 of a 16 MB fetch_columns
+ * stream that slow (exp note 45: p99 138 -> 22 ms). Only as a last resort, when the size is still
+ * above 85 % of the limit after a young GC and has grown by a twentieth of the limit since the last
+ * full GC (or the lowest size seen), it forces a full GC: objects that reached the old generation
+ * hold their native memory until one runs, and the JVM starts one only when its heap is full (a
+ * worker running many small numpy arrays was killed without it, exp note 46). A call that holds
+ * much data steadily is not collected again and again; the P2-P4 benchmarks stay at about half of
+ * the limit and never get there. Freed arrays reach the system at once because workers run with a
+ * fixed malloc mmap threshold (mle.malloc_mmap_threshold), and the launcher sets the cgroup's
+ * memory.high to 90 % of memory.max (ClassConfig::memory_high, host/defaults.cc), so that the
+ * kernel throttles an allocating thread instead of killing the worker. Idle workers are left alone:
+ * RESET and the pool already trim them. The count goes to the host with the worker's statistics
+ * (mle_worker_memory_gcs) and restarts at RESET. A check allocates nothing: /proc/self/status is
+ * re-read through a file kept open, into a reused buffer.
  *
  * <p>The thread also writes the worker's statistics (§3.1), so that the thread that serves
  * requests writes none on a request's path: at each of its periods while calls run, when the
@@ -129,7 +129,7 @@ final class MemoryWatch implements Runnable {
     mailbox.stats(state, used, max);
   }
 
-  /** A top-level call starts (the main thread). */
+  /** An interruptible top-level request starts (the main thread). */
   static void begin() {
     MemoryWatch w = instance;
     if (w == null) return;
@@ -138,7 +138,7 @@ final class MemoryWatch implements Runnable {
     if (w.parked) LockSupport.unpark(w.thread);
   }
 
-  /** The top-level call ended. */
+  /** The interruptible top-level request ended. */
   static void end() {
     MemoryWatch w = instance;
     if (w != null) w.state = w.state + 1;  // even: idle

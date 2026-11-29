@@ -37,17 +37,25 @@ import java.util.List;
 public final class MleSql {
   private MleSql() {}
 
-  /** Column metadata (Oracle's Column object). */
+  /**
+   * Column metadata (Oracle's Column object; protocol §7.4): type is the SQL type name in upper
+   * case without length or attributes, length the character, byte or bit length (dimensions for a
+   * VECTOR), decimals the scale (fractional-second digits for times), flags MySQL's field flags.
+   */
   public record Column(String name, String table, String type, boolean unsigned, long length, int decimals,
       String originalName, String schema, String originalTable, String charset, String collation, int flags) {}
 
+  /**
+   * A warning as mysqld gives it: level 0 note, 1 warning, 2 error (Oracle's Warning objects of
+   * com.percona.mle.sql count from 1); code: the MySQL error number.
+   */
   public record Warning(int level, int code, String message) {}
 
   /**
    * One reply: a result set (hasRows, with the first rows; moreRows: {@link #fetch} for more) or
    * an OK (affected rows, insert id); moreResults: {@link #nextResult} for the next result set.
-   * Values: Long, BigInteger (BIGINT UNSIGNED), Double, BigDecimal, String, byte[], LocalDate,
-   * LocalDateTime (DATETIME, and TIMESTAMP in the session's time zone), Duration, MleJson, float[]
+   * Values: Long, BigInteger (BIGINT UNSIGNED), Double, Float (FLOAT), BigDecimal, String, byte[],
+   * LocalDate, LocalDateTime (DATETIME), Instant (TIMESTAMP), Duration (TIME), MleJson, float[]
    * (VECTOR) or null. totalRows: the rows of the whole result set, also those of later fetches
    * (-1: not known, e.g. mysqld reads them with a cursor). end: the reply to {@link #nextResult}
    * when there is no further result.
@@ -64,6 +72,7 @@ public final class MleSql {
   private static final int CLOSE = 5;
   private static final int TO_CLIENT = 1;
 
+  /** A new statement id for this routine call (closed with the call's other statements when it returns). */
   public static long newStatementId() {
     return SqlBridge.newStatementId();
   }
@@ -72,7 +81,8 @@ public final class MleSql {
    * Runs statement text: without parameters directly (the whole result is buffered by mysqld,
    * at most mle.sql_result_max bytes, and sent in chunks: fetch the rest while moreRows, or
    * close), with parameters as a one-shot prepared statement (rows streamed). toClient: the
-   * result sets go to the client (Oracle's passResultToClient).
+   * result sets go to the client (Oracle's passResultToClient). maxRows: the most rows wanted in
+   * one batch; 0 leaves it to the host (mle.sql_chunk_rows).
    */
   public static Reply execute(long id, String sql, Object[] params, boolean toClient, int maxRows) {
     return SqlBridge.request(EXECUTE, id, sql, params, toClient ? TO_CLIENT : 0, maxRows);
@@ -85,20 +95,27 @@ public final class MleSql {
 
   /**
    * Executes a prepared statement; params bind the leading markers, the others keep the values of
-   * the last execution (the worker remembers them: mysqld gets all values every time).
+   * the last execution (the worker remembers them: mysqld gets all values every time). maxRows: as
+   * for {@link #execute}.
    */
   public static Reply executePrepared(long id, Object[] params, int maxRows) {
     return SqlBridge.request(EXECUTE_PREPARED, id, null, params, 0, maxRows);
   }
 
+  /** The next batch of the current result set (while moreRows); maxRows: as for {@link #execute}. */
   public static Reply fetch(long id, int maxRows) {
     return SqlBridge.request(FETCH, id, null, null, 0, maxRows);
   }
 
+  /**
+   * Skips the rest of the current result and moves to the next one (while moreResults): a result
+   * set or an OK, or a reply with end set when there is no further result.
+   */
   public static Reply nextResult(long id) {
     return SqlBridge.request(NEXT_RESULT, id, null, null, 0, 0);
   }
 
+  /** Closes the statement: its results are dropped, and a prepared one is deallocated. */
   public static void close(long id) {
     SqlBridge.request(CLOSE, id, null, null, 0, 0);
   }

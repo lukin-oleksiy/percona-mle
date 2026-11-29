@@ -23,8 +23,9 @@ import java.util.List;
 /**
  * A stored function or procedure to call (Oracle's stored routine API: Schema.getFunction and
  * getProcedure). A function call is SELECT f(?, ...) and returns the value; a procedure call is
- * CALL p(...), its result sets are dropped, and its OUT and INOUT arguments are {@link Argument}s
- * (passed through the user variables @_mle_o1, ...).
+ * CALL p(...), its result sets are dropped, or sent to the client under the session's
+ * passResultToClient, and its OUT and INOUT arguments are {@link Argument}s (passed through the
+ * user variables @_mle_o1, ...).
  */
 public final class Routine {
   private final Session session;
@@ -48,6 +49,13 @@ public final class Routine {
     return name;
   }
 
+  /**
+   * Calls the routine with args (values, and for a procedure's OUT and INOUT parameters
+   * {@link Argument}s, whose values are set when the CALL ends).
+   *
+   * @return the function's value; null for a procedure
+   * @throws IllegalStateException if the routine was closed
+   */
   public Object call(Object... args) {
     if (closed) throw new IllegalStateException((procedure ? "procedure " : "function ") + name + " was closed");
     String qualified = Session.quoteName(schema) + "." + Session.quoteName(name);

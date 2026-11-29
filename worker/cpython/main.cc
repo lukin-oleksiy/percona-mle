@@ -21,8 +21,8 @@
   mle_cpython_worker: the MLE worker for Python routines on CPython (docs/protocol.md; worker
   class cpython, language python).
 
-    mle_cpython_worker --code=<dir> [--site=<dir>]... [--pycache=<dir>] [--class=<name>] [--spin=<n>]
-                       [--message-mb=<n>] [--dumpable]
+      mle_cpython_worker --code=<dir> [--site=<dir>]... [--pycache=<dir>] [--class=<name>] [--spin=<n>]
+                         [--message-mb=<n>] [--dumpable]
 
   Started by mle_launcher like mle_worker: Landlock, the cgroup and the descriptors (3 = mailbox,
   4 = control socket) are in place. Here:

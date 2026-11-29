@@ -16,8 +16,10 @@
 """End-to-end benchmark of Percona MLE: the same logic in an application and in a stored procedure.
 
     perf/e2e/e2e.py --server <server build> --mle <MLE build> [--work DIR] [--port 13994] [--quick]
-                    [--cases chatty,mmr500,...] [--only REGEX] [--net delay|loopback] [--delay-ms 1]
-                    [--json FILE]
+                    [--cases chatty,mmr500,...] [--only REGEX] [--no-concurrency]
+                    [--net delay|loopback] [--delay-ms 1] [--subnet 10.213.94]
+                    [--java-home DIR] [--python PYTHON] [--min-available-gib 10] [--timeout 900]
+                    [--wait-quiet] [--json FILE]
 
 One server (the server build with the MLE build's component), 100,000 x VECTOR(768) with an HNSW
 index; the data directory is made once (setup.sql) and reused. Clients in Java (Connector/J) and in

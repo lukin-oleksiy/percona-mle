@@ -28,6 +28,7 @@ public class MleSqlException extends RuntimeException {
   private final long row;
   private final long errorId;
 
+  /** An error raised by the routine: not about a row of a batch (row -1), no statement error (errorId 0). */
   public MleSqlException(int errorCode, String sqlState, String message) {
     this(errorCode, sqlState, message, -1);
   }
@@ -59,10 +60,12 @@ public class MleSqlException extends RuntimeException {
     return row;
   }
 
+  /** The MySQL error number. */
   public int getErrorCode() {
     return errorCode;
   }
 
+  /** The SQLSTATE (five characters, as 45000). */
   public String getSqlState() {
     return sqlState;
   }

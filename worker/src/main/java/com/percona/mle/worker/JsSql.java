@@ -237,6 +237,12 @@ final class JsSql implements GuestSql.Lang {
     return true;
   }
 
+  /**
+   * A raw value as a JavaScript value: integers by integerType (YEAR as a number, BIT as a number
+   * or BigInt), DECIMAL by decimalType, FLOAT and DOUBLE as numbers, strings, Uint8Array, parsed
+   * JSON, Float32Array (sharing a VECTOR's buffer), Date (the zero date or TIMESTAMP: an invalid
+   * Date) and TIME as a string.
+   */
   @Override
   public Object value(Object raw, Column c, SqlOptions o) {
     return switch (raw) {
@@ -289,6 +295,12 @@ final class JsSql implements GuestSql.Lang {
     return date.execute(t.jsMillis(options.times));
   }
 
+  /**
+   * A JavaScript argument as a Java value to bind: null and undefined as null, booleans as 1 or 0,
+   * strings, numbers as Long (safe integers) or Double, BigInt as Long or BigInteger, Date as
+   * LocalDateTime in the session's zone, Float32Array as float[], other buffers as byte[], Set as
+   * text, other objects as MleJson. Java values pass unchanged; a mysql.arg() value is refused.
+   */
   @Override
   public Object param(Object v) {
     if (!(v instanceof Value x)) return v;  // a Java value

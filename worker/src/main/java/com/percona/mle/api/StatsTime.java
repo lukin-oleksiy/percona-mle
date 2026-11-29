@@ -24,7 +24,7 @@ import java.util.Locale;
  * Times for the statistics helper (exp note 75): MySQL's DATE, DATETIME and TIMESTAMP text
  * ("2026-11-27", "2026-11-27 10:05:00.123") as microseconds since 1970-01-01 00:00 on the wall
  * clock (no time zone: TIMESTAMP values are in the session's zone, as MySQL returned them), widths
- * and steps as "<n> <unit>" with MySQL's INTERVAL units. Not API.
+ * and steps as {@code "<n> <unit>"} with MySQL's INTERVAL units. Not API.
  *
  * <p>Fixed widths (MICROSECOND to WEEK) are aligned to an origin, by default 2000-01-03 00:00:00,
  * a Monday (as TimescaleDB's time_bucket): weeks start on Monday, and a width that divides a day

@@ -165,6 +165,9 @@ class Reader {
   /** Fails unless every byte was consumed. */
   bool finish();
 
+  /** Records what (with the offset) unless an error is recorded already:
+      the first error is kept. Moves the cursor to the end, so every later
+      read fails too. Returns false. */
   bool fail(std::string what);
   bool ok() const { return m_error.empty(); }
   const std::string &error() const { return m_error; }
@@ -540,7 +543,7 @@ class Assembler {
 /** Checks the header of a message a worker posted (already copied out),
     as far as the header alone tells (§13): an assigned op, status 0 unless
     the op is RESULT (0 to 4) or READY (0 or 4), no flag but MORE and, in a
-    RESULT, TAINTED, reserved 0, len within the arena, MORE only with a full arena, total_len within a
+    RESULT, TAINTED, len within the arena, MORE only with a full arena, total_len within a
     worker's limit, and every field of a CONTINUE but depth and call_seq.
     Whether the op is allowed, depth, call_seq and the limit of the op are
     the caller's to check. */

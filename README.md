@@ -10,7 +10,7 @@ CREATE FUNCTION similarity(a VECTOR(768), b VECTOR(768)) RETURNS DOUBLE DETERMIN
 $$;
 ```
 
-Three kinds of worker, one package each; they can be installed together, and a routine's `LANGUAGE` chooses the
+Three kinds of worker, one package each (the JVM worker's Python and JDK in packages of their own); they can be installed together, and a routine's `LANGUAGE` chooses the
 worker:
 
 | Worker | `LANGUAGE` | Runtime | For |
@@ -37,7 +37,7 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 
 | Directory | What |
 |---|---|
-| `component/` | `component_mle`, the part inside mysqld: the language service (routines, libraries), sessions and their workers, SQL from routines, the UDFs (`mle_eval`, `mle_session_state`, ...), the `mle.*` system and status variables, accounts and time zones |
+| `component/` | `component_mle`, the part inside mysqld: the language service (routines, libraries), sessions and their workers, SQL from routines, the UDFs (`mle_eval`, `mle_session_state`, ...), the `mle.*` system variables and `mle_*` status variables, accounts and time zones |
 | `host/` | `mle_host`, the host library linked into the component (also the tests and the harness): the host side of the host–worker protocol (`worker.cc`), its codec, the client of the launcher and the launcher's own protocol, the default set-up of each worker class (`defaults.cc`) |
 | `include/mle/` | the host library's headers: the protocol's constants (`protocol.h`), messages and values, workers, the launcher, the installed layout |
 | `launcher/` | `mle_launcher`, the process that starts every worker: mailbox and socket per worker, warm pools, clone, Landlock, rlimits, the cgroup leaf with its limits (`cgroup.cc`), exits and OOM kills reported to mysqld |
@@ -49,7 +49,7 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 | `worker/common/` | C++ shared by the native workers (CPython, V8): the mailbox, the wire reader and writer, the statements of §10.1, the RESULT writer |
 | `tools/` | `mle_package` (the DBA's tool for npm, PyPI and Maven packages), `mle_aot_cache` (makes the AOT cache at install) |
 | `harness/` | `mle_harness`, a command-line driver for workers without mysqld (development: start-up, calls, memory) |
-| `unittest/` | GoogleTest tests (13 binaries: codec, launcher, protocol, conformance of all workers, failures, each worker kind), `mle_test_worker` (a scripted worker for protocol tests), `mle_proto_scripts` |
+| `unittest/` | GoogleTest tests (13 binaries with all workers built: codec, launcher, protocol, conformance of all workers, failures, each worker kind), `mle_test_worker` (a scripted worker for protocol tests), `mle_proto_scripts` |
 | `mysql-test/suite/component_mle/` | the MTR suite: `t/` and `r/`; `include/` (requirements, and the scripts that run JavaScript tests on V8 and Python tests on CPython); `std_data/` (a package directory) |
 | `docs/` | `protocol.md`: the host–worker protocol, specification 1.0; `protocol-review.md`: its reviews, the differences from the code before it, the measurements; `limits.md`: known limits; `prewarming.md`: pools, pre-warming and worker reuse, for administrators |
 | `perf/` | `regression.py` (two builds side by side), `bench.py` (every runtime of one build), `mle_perf.py` (what they share), their SQL; `e2e/`: against the same logic in an application over a network; `results/`: published runs (JSON) |
@@ -61,7 +61,7 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 ## Build
 
 Needs: a configured and built Percona Server (with the language router and its unit tests), a GraalVM Community
-JDK 25 (`MLE_JAVA_HOME`, default `$JAVA_HOME`), Maven, network access to Maven Central and the GraalPy wheel index.
+JDK 25 (`MLE_JAVA_HOME`, default `$JAVA_HOME`), Maven, network access to Maven Central, the GraalPy wheel index and, for the CPython worker, PyPI.
 MLE uses GraalVM 25.6.5.1: the GraalJS, GraalPy and polyglot jars of that version (`graalvm.version` in
 `worker/pom.xml` and `worker/python/pom.xml`), on the matching GraalVM Community JDK 25.0.5.1. The last commit
 on GraalVM 25.5.5.0.3 is tagged `graalvm-25.5.5.0.3`.
@@ -86,6 +86,11 @@ once. The build installs numpy
 worker's Python code (`worker/cpython/python`) is linked, not copied: an edit needs no build, the next worker
 reads it. Not on CPython: Java and JavaScript routines, cross-language libraries and the GraalVM-only helpers
 (`com.percona.mle.api`: Stats, Vectors, Frame).
+
+**The V8 worker** (`-DMLE_V8=ON`, the default when V8's headers and libnode are found, e.g. `libnode-dev` or
+`nodejs-devel`): `mle_v8_worker` runs `LANGUAGE JS` on the distribution's libnode; V8 itself is not built here. A
+release build sets `-DMLE_REQUIRE_ALL_WORKERS=ON`, so that a worker that cannot be built fails the configure step
+instead of leaving its package out.
 
 The build type follows the server build's (a debug server gives a debug MLE). For development the build links
 `component_mle.so` and `mle/` into the server build's `plugin_output_directory`
@@ -116,7 +121,7 @@ Performance, a change against the commit before it (release builds, a quiet mach
 
 It runs each case of `perf/setup.sql` (the call path, values of every kind, SQL from routines read and written,
 libraries, errors, vectors, a new connection's worker) on both builds in alternating order on the same data, and
-exits with status 1 when a case is slower: the median over the rounds beyond the threshold (5 %), for the best
+exits with status 1 when a case is slower: the median over the rounds beyond the threshold (5 % by default; wider for the connection, scan and error cases), for the best
 and for the median run of a round, and slower in all rounds but one.
 
 ## Performance
@@ -140,8 +145,9 @@ Against GraalVM 25.5.5 (the code before the update, `perf/regression.py` on the 
 Python routines with DECIMAL values 13–36 % faster.
 
 Against the run of 27 Nov (`1b6235a`, `perf/results/2026-11-27/`): CPython's small statement 25 % faster (6.87 →
-5.15 µs). Side by side on the same machine (`perf/regression.py`, 5 rounds, 45 cases), the changes since then made
-no case slower: CPython's small statement 21 % faster, its numpy `VECTOR` parameters 17 %, temporal arguments 8–13 %.
+5.15 µs). Side by side on the same machine, the changes since then made CPython's small statement 21 % faster and
+its numpy `VECTOR` parameters 17 % (a focused A/B of those cases; `perf/regression.py` has no CPython cases), and
+temporal arguments 8–13 % faster with no case slower (`perf/regression.py`, 5 rounds, 45 cases).
 Between the two days other numbers moved both ways by up to 20 % with no code behind them: GraalJS's sort 119 → 96 ms
 and JSON 127 → 147 ms (its JIT), `executeMany` in the V8 worker (unchanged code) 11.9 → 13.6 ms and in GraalPy 14.1 →
 16.4 ms; a bisect of the GraalPy case found no commit slower than the one before it. Compare columns of the same run,
@@ -266,7 +272,9 @@ the others equal within measurement.
 
 A session's first call is fast when its worker comes warm from the worker cache, or from a pool that prepared the
 routine's language. JVM workers prepare Java and the polyglot engine; `mle.pool_prewarm` adds JavaScript (`js`),
-GraalPy (`python`), numpy (`numpy`) and the vector library (`vectors`, the default), each for memory per worker:
+GraalPy (`python`), numpy (`numpy`) and the vector library (`vectors`, the default), each for memory per worker
+(measured on `3b5a8e2`, 26 Nov; GraalPy's first `import numpy` has become faster since, about 4 s instead of 5 in
+the run above; to be measured again). `numpy` applies only to a worker kind that can import numpy (`docs/prewarming.md`):
 
 | `mle.pool_prewarm` | Idle pool worker | First call from the pool: JavaScript / Python / Python with numpy / Java (ms) |
 |---|---:|---|
@@ -288,6 +296,7 @@ Environment variables of mysqld, for diagnosing and profiling workers; not for p
 | `MLE_WORKER_STDERR=1` | workers write to mysqld's stderr (the error log) |
 | `MLE_JVM_OPTIONS="..."` | more JVM options for JVM workers |
 | `MLE_DEBUG_WRITE_DIR=/dir` | workers may write files in `/dir` (the sandbox allows it; a warning in the error log) |
+| `MLE_SQL_TRACE=1` | the stages of each top-level CALL's SQL, one line in the error log |
 
 A JDK Flight Recorder recording of a JVM worker:
 
@@ -308,14 +317,17 @@ Packages (`cpack -G DEB` or `cpack -G RPM` in the build directory; the server mu
 |---|---|---|---|
 | `percona-mle-common` | `MleCommon` | `component_mle`, `mle_launcher`, `mle_worker` | the server |
 | `percona-mle-apparmor` | `MleApparmor` | the AppArmor profile (DEB only; `-DMLE_APPARMOR=ON`, the default where `/etc/apparmor.d` exists) | common; recommended by it |
-| `percona-mle` | `MleCore` | the JVM build: worker jar, runtime jars, JavaScript and Java | common, jdk |
+| `percona-mle` | `MleCore` | the JVM build: worker jar, runtime jars, JavaScript and Java | common; jdk with `-DMLE_BUILD_JDK=ON` (else `mle.java_home` names a GraalVM JDK 25) |
 | `percona-mle-jdk` | `MleJdk` | a trimmed GraalVM runtime (`-DMLE_BUILD_JDK=ON`) | |
 | `percona-mle-python-runtime` | `MlePythonRuntime` | GraalPy's standard library and the numpy venv | common |
 | `percona-mle-python` | `MlePython` | GraalPy for the JVM build | percona-mle, python-runtime |
 | `percona-mle-cpython` | `MleCPython` | the CPython worker, its Python code and numpy (`-DMLE_CPYTHON=ON`) | common, the distribution's libpython3.x |
-| `percona-mle-v8` | `MleV8` | the V8 worker (`-DMLE_V8=ON`): `LANGUAGE JS` on the distribution's libnode | common, libnode (`libnode127`, `nodejs-libs`) |
-| `percona-mle-tools` | `MleTools` | `mle_package` (third-party npm, PyPI, Maven packages; `install cpython ...` for the CPython worker) | common |
+| `percona-mle-v8` | `MleV8` | the V8 worker (`-DMLE_V8=ON`): `LANGUAGE JS` on the distribution's libnode | common, libnode (DEB: `libnode127`; RPM: `nodejs-libs`, `nodejs-full-i18n`) |
+| `percona-mle-tools` | `MleTools` | `mle_package` (third-party npm, PyPI, Maven packages; `install cpython ...` for the CPython worker) | common, python3 (recommends nodejs, npm, maven; DEB: python3.X-venv) |
 | `percona-mle-selinux` | `MleSelinux` | the SELinux policy module (RPM only; `-DMLE_SELINUX=ON`, the default with selinux-policy-devel) | pulled by common where SELinux policy is installed |
+
+`-DMLE_DEBUG_BUILD_DIR=<a Debug build of percona-mle>` adds the debug server's variants to `percona-mle-common`
+(`<plugin dir>/debug`, `<plugin dir>/debug/mle`, with links to the release runtime).
 
 With the JVM build, `<plugin dir>/mle/mle_aot_cache` makes the JDK AOT cache that workers start from (the
 `percona-mle` package runs it: Debian triggers, RPM file triggers, once per transaction that changes the JDK,
@@ -323,7 +335,7 @@ jars or Python).
 
 `mle_package install python` needs a GraalPy with pip, of the workers' GraalVM version (the version in the name of
 `<plugin dir>/mle/deps/python-language-<version>.jar`), and the packages do not bring one: the venv they install is
-for the workers only, without its `bin/`. Get a GraalPy of that version, make a venv with it
+for the workers only, without a usable `bin/`. Get a GraalPy of that version, make a venv with it
 (`graalpy -m venv DIR`) and give `mle_package --graalpy DIR/bin/graalpy`; `docker/Dockerfile.tools` does this with
 GraalPy's jars from Maven on MLE's own runtime. In a build tree the tool finds the build's venv itself.
 
@@ -332,8 +344,9 @@ SELinux (`packaging/selinux/percona_mle.te`): mysqld (`mysqld_t`) starts `mle_la
 gains only the workers' descriptors and signals. On RHEL-like kernels Landlock must be enabled on the kernel
 command line (`lsm=landlock,...`).
 
-AppArmor (`packaging/apparmor`, Debian and Ubuntu): `percona-mle` is the profile of `mle_launcher` and the workers
-(they start with `no_new_privs`, so they keep the launcher's profile); `abstractions/percona-mle-mysqld` holds the
+AppArmor (`packaging/apparmor`, Debian and Ubuntu): `percona-mle` is the profile of `mle_launcher`; workers run in it
+stacked with `percona-mle-worker` (they start with `no_new_privs`, so AppArmor allows only a stack that keeps the
+launcher's profile), and paths added for workers go into both `local/percona-mle` and `local/percona-mle-worker`; `abstractions/percona-mle-mysqld` holds the
 rules mysqld's profile needs, and the package's `postinst` includes it from `local/usr.sbin.mysqld`. Both follow the
 mode of the server's packaged profile (complain). Checked enforcing in an Ubuntu 26.04 VM with a server installed in
 the package layout: JVM workers, cgroups, packages, `KILL`, a dying worker, no denials.
@@ -342,7 +355,8 @@ In the server:
 
     INSTALL COMPONENT 'file://component_lang_router';
     INSTALL COMPONENT 'file://component_mle';
-    GRANT CREATE_JAVASCRIPT_ROUTINE, CREATE_PYTHON_ROUTINE, CREATE_JAVA_ROUTINE ON *.* TO ...;
+    GRANT CREATE_JAVASCRIPT_ROUTINE, CREATE_PYTHON_ROUTINE, CREATE_JAVA_ROUTINE ON *.* TO ...;   -- JVM worker
+    GRANT CREATE_CPYTHON_ROUTINE, CREATE_JS_ROUTINE ON *.* TO ...;   -- CPython and V8 workers (CREATE_JS_ROUTINE: js_lang's too)
 
 Linux only: Landlock ABI ≥ 6 (kernel 6.12+), cgroup v2 with a delegated cgroup for per-worker memory limits.
 x86-64 so far.

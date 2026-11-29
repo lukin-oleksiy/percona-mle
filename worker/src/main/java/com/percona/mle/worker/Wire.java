@@ -33,7 +33,7 @@ final class Wire {
   static final int EXIT_PROTOCOL_FAILURE = 3;
 
   static final int MAGIC = 0x31454c4d;
-  /** version = major << 16 | minor (§14). */
+  /** {@code version = major << 16 | minor} (§14). */
   static final int VERSION_MAJOR = 1;
   static final int VERSION = VERSION_MAJOR << 16;
   static final long HEADER_SIZE = 4096;

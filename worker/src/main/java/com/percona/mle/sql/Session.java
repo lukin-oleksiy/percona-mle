@@ -31,7 +31,7 @@ import java.util.List;
  * (their states are kept by its {@link Statements}) and cannot be used by another.
  *
  * <p>One Session per language: its {@link ValueMapper} decides how values look. Options set with
- * {@link #setOptions} hold for the rest of the top-level routine call.
+ * {@link #setOptions} hold for the rest of the routine call that set them (not for nested calls).
  */
 public final class Session {
   static final int EXECUTE = Statements.EXECUTE;
@@ -62,6 +62,7 @@ public final class Session {
    */
   private static final java.util.concurrent.atomic.AtomicLong savepoints = new java.util.concurrent.atomic.AtomicLong();
 
+  /** The process's tag of generated savepoint names, made on first use. */
   private static final class SavepointTag {
     static final String TAG =
         Long.toHexString(ProcessHandle.current().pid()) + String.format("%08x", (int) System.nanoTime());
@@ -345,20 +346,23 @@ public final class Session {
     exec("ROLLBACK");
   }
 
-  /** A savepoint with a generated name (TxSp1_<tag>, TxSp2_<tag>, ...); returns the name. */
+  /** A savepoint with a generated name ({@code TxSp1_<tag>}, {@code TxSp2_<tag>}, ...); returns the name. */
   public String setSavepoint() {
     return setSavepoint("TxSp" + savepoints.incrementAndGet() + "_" + SavepointTag.TAG);
   }
 
+  /** SAVEPOINT name; returns the name. */
   public String setSavepoint(String name) {
     exec("SAVEPOINT " + quoteName(savepointName(name)));
     return name;
   }
 
+  /** ROLLBACK TO SAVEPOINT name. */
   public void rollbackTo(String name) {
     exec("ROLLBACK TO SAVEPOINT " + quoteName(savepointName(name)));
   }
 
+  /** RELEASE SAVEPOINT name. */
   public void releaseSavepoint(String name) {
     exec("RELEASE SAVEPOINT " + quoteName(savepointName(name)));
   }
