@@ -230,6 +230,29 @@ CREATE PROCEDURE jssp_simple_error(IN query VARCHAR(200)) LANGUAGE JS
 AS $$ session.sql(query).execute() $$;
 CALL jssp_simple_error("SELECT * FROM bogus");
 ERROR 42S02: Table 'test.bogus' doesn't exist
+# Protocol §12: a result set of more than 4096 columns is an error of
+# the statement, and the worker stays (it once ended a native worker).
+CREATE PROCEDURE jssp_wide(n INT, OUT r TEXT) LANGUAGE JS AS $$
+let cols = [];
+for (let i = 0; i < n; i++) cols.push(i + ' AS c' + i);
+try {
+r = 'columns ' + session.sql('SELECT ' + cols.join(',')).execute().getColumnCount();
+} catch (e) {
+r = e.message;
+}
+$$;
+CALL jssp_wide(4096, @r);
+SELECT @r;
+@r
+columns 4096
+CALL jssp_wide(4097, @r);
+SELECT @r;
+@r
+a result set of 4097 columns: MLE passes at most 4096 to routines
+CALL jssp_wide(3, @r);
+SELECT @r;
+@r
+columns 3
 DROP PROCEDURE jssp_vsimple;
 DROP PROCEDURE jssp_meta;
 DROP PROCEDURE jssp_prep1;
@@ -241,6 +264,7 @@ DROP PROCEDURE use_my_proc;
 DROP PROCEDURE test_catch_throw_signal;
 DROP PROCEDURE test_signal_no_catch;
 DROP PROCEDURE jssp_simple_error;
+DROP PROCEDURE jssp_wide;
 DROP TABLE country, countrylanguage, city, t1;
 REVOKE CREATE_JS_ROUTINE ON *.* FROM root@localhost;
 UNINSTALL COMPONENT "file://component_mle";

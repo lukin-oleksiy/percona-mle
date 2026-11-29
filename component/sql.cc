@@ -1404,6 +1404,14 @@ void SqlRunner::reply(uint64_t id, Statement &s, uint32_t max_rows,
     }
     return;
   }
+  // §12: the host keeps the column limit; a worker may take more as a
+  // violation.
+  if (fields > mle::wire::kMaxColumns)
+    return sql_error(result, ER_LANGUAGE_COMPONENT_INTERNAL,
+                     "a result set of " + std::to_string(fields) +
+                         " columns: MLE passes at most " +
+                         std::to_string(mle::wire::kMaxColumns) +
+                         " to routines");
 
   // A result set: its columns, then the first batch. A prepared id whose
   // set has exactly the columns sent last for the id sends none (§10.3).

@@ -71,6 +71,7 @@
     if (v === null || v === undefined) return false;
     if (typeof v === 'boolean') return v;
     if (typeof v === 'number') return v !== 0 && !Number.isNaN(v);
+    if (typeof v === 'bigint') return v !== 0n;
     if (typeof v === 'string') return v !== '';
     return true;
   };
@@ -529,8 +530,10 @@
       const s = this.$s;
       return new SqlResult(s.scope, s.id, false, s.options, [1, affected, 0, warnings, false, 0, execUs, s.scope, s.id]);
     }
-    // The rows in chunks of the multi-row form (exp note 52); a chunk that fails because of a row's
-    // values is replayed row by row, which stops at the failing row with its index.
+    // The rows in chunks of the multi-row form (exp note 52), used for an INSERT or REPLACE of one
+    // row into an InnoDB table, in a strict sql_mode, with at least BATCH_MIN_ROWS rows; a chunk
+    // that fails because of a row's values is replayed row by row, which stops at the failing row
+    // with its index.
     $executeRewritten(rows, f) {
       const s = this.$s;
       this.$dropLast();
@@ -603,7 +606,8 @@
       s.bound = null;  // a chunk's statement is never executed with fewer values
       return t;
     }
-    // execute_many row by row on mysqld's side (EXECUTE_MANY) in messages of up to MAX_VALUES values.
+    // execute_many row by row on mysqld's side (EXECUTE_MANY) in messages of up to MAX_VALUES values
+    // and 4096 rows.
     // An ERROR to EXECUTE_MANY says how many rows of its message ran before it (§10.2): the error's
     // row is that count from the first row of the whole batch.
     $executeRows(rows, offset) {
@@ -897,7 +901,8 @@
     constructor(val) { this.val = val === undefined ? null : val; }
   }
   // A stored routine as a function (Routine.java): SELECT f(?, ...) returns the value; CALL p(...)
-  // drops its result sets, and its OUT and INOUT arguments are mysql.arg()s.
+  // drops its result sets (they go to the client if setOptions set passResultToClient), and its OUT
+  // and INOUT arguments are mysql.arg()s.
   const routine = (schema, name, procedure) => {
     const kind = procedure ? 'PROCEDURE' : 'FUNCTION';
     if (!column('SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? AND ROUTINE_NAME = ? AND ROUTINE_TYPE = ?',

@@ -43,7 +43,7 @@
 namespace mle::common {
 
 /** MessageHeader::flags bit 1, TAINTED (§5.1, §11.5): only in a RESULT; the worker asks to be
-    retired. Belongs beside wire::kMore in include/mle/protocol.h. */
+    retired. A copy of wire::kTainted (include/mle/protocol.h), which new code should use. */
 constexpr uint32_t kTainted = 1U << 1;
 
 /** What an engine does at the mailbox's edges; every hook may be empty. */
@@ -90,15 +90,16 @@ class Mailbox {
   static void ready(std::string_view info, std::string_view worker_class,
                     std::span<const std::string_view> languages, std::string_view runtime);
   /** Posts a failed READY (status INTERNAL, info the reason) and ends the process: the runtime
-      cannot serve (§2 step 5). info is cut to what READY may carry; bytes outside ASCII become '?'. */
+      cannot serve (§2 step 5). After READY it only ends the process, with info on stderr (the
+      host reports the death, §11.4). info is cut to 4 KiB; bytes outside ASCII become '?'. */
   [[noreturn]] static void failed_ready(std::string_view info);
 
   /** Waits for the next message of the host and checks what §1 and §5.2 ask of a worker: on the
       first chunk the op the dialogue allows here, depth and call_seq; of every chunk its len.
       Anything else is a protocol failure. A message in chunks goes into allocate(total_len),
-      CONTINUE answered for each chunk; if allocate returns nullptr the chunks are discarded
-      (Message::discarded). The buffer needs no alignment unless the caller reads VECTOR elements
-      in place (§7.2). */
+      CONTINUE answered for each chunk that has MORE; if allocate returns nullptr the chunks are
+      discarded (Message::discarded). The buffer needs no alignment unless the caller reads VECTOR
+      elements in place (§7.2). */
   static Message receive(const std::function<std::byte *(size_t)> &allocate);
 
   /** Posts body as one message, in chunks if it is larger than the arena. The message must be one

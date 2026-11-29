@@ -205,6 +205,23 @@ CREATE PROCEDURE jssp_simple_error(IN query VARCHAR(200)) LANGUAGE JAVASCRIPT
   AS $$ session.sql(query).execute() $$;
 --error ER_NO_SUCH_TABLE
 CALL jssp_simple_error("SELECT * FROM bogus");
+--echo # Protocol §12: a result set of more than 4096 columns is an error of
+--echo # the statement, and the worker stays (it once ended a native worker).
+CREATE PROCEDURE jssp_wide(n INT, OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
+  let cols = [];
+  for (let i = 0; i < n; i++) cols.push(i + ' AS c' + i);
+  try {
+    r = 'columns ' + session.sql('SELECT ' + cols.join(',')).execute().getColumnCount();
+  } catch (e) {
+    r = e.message;
+  }
+$$;
+CALL jssp_wide(4096, @r);
+SELECT @r;
+CALL jssp_wide(4097, @r);
+SELECT @r;
+CALL jssp_wide(3, @r);
+SELECT @r;
 
 --disconnect con1
 --connection default
@@ -219,6 +236,7 @@ DROP PROCEDURE use_my_proc;
 DROP PROCEDURE test_catch_throw_signal;
 DROP PROCEDURE test_signal_no_catch;
 DROP PROCEDURE jssp_simple_error;
+DROP PROCEDURE jssp_wide;
 DROP TABLE country, countrylanguage, city, t1;
 REVOKE CREATE_JAVASCRIPT_ROUTINE ON *.* FROM root@localhost;
 --source include/wait_until_count_sessions.inc

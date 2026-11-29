@@ -71,7 +71,8 @@ final class GuestSql {
 
     /**
      * fetchColumns(names...): the remaining rows column-wise, by column label. By default a map of
-     * lists of the language's values; Python returns numpy arrays (Phase 7).
+     * lists of the language's values; Python returns a dict: numpy arrays for VECTOR and NULL-free
+     * number columns, lists otherwise (Phase 7).
      */
     default Object columns(SqlResult r, List<String> names) {
       List<Object[]> rows = r.fetchRemainingRaw();
@@ -91,7 +92,7 @@ final class GuestSql {
       return new GRow(this, row);
     }
 
-    /** The guest's null (JS null; Python None, not a foreign null). */
+    /** The guest's null: Java null (JS null; in Python a foreign null, but "is None" holds). */
     default Object none() {
       return null;
     }
@@ -145,6 +146,10 @@ final class GuestSql {
     }
   }
 
+  /**
+   * f's value; an MleSqlException becomes the guest's SqlError, another RuntimeException a guest
+   * error (Lang.error), and a PolyglotException (a guest error or a KILL) passes unchanged.
+   */
   static Object guard(Lang lang, Supplier<Object> f) {
     try {
       return f.get();
@@ -204,10 +209,18 @@ final class GuestSql {
     return p;
   }
 
+  /**
+   * A guest argument as a boolean, as the CPython and V8 workers take it: null, false, "", 0 and
+   * NaN are false; anything else (an integer too large for a double too) is true.
+   */
   static boolean truthy(Value v) {
     if (v == null) return false;
     if (v.isBoolean()) return v.asBoolean();
-    if (v.isNumber()) return v.fitsInDouble() && v.asDouble() != 0;
+    if (v.isNumber()) {
+      if (!v.fitsInDouble()) return true;  // an integer beyond a double: not 0
+      double d = v.asDouble();
+      return d != 0 && !Double.isNaN(d);
+    }
     if (v.isString()) return !v.asString().isEmpty();
     return true;
   }
@@ -311,7 +324,7 @@ final class GuestSql {
       return variable(key) ? lang.out(guard(lang, () -> s.getVariable(key))) : null;
     }
 
-    /** Any name is a member: a user variable if not a method. */
+    /** Any name not starting with __ is a member: a user variable if not a method. */
     @Override
     public boolean hasMember(String key) {
       return variable(key) || super.hasMember(key);
@@ -331,6 +344,7 @@ final class GuestSql {
 
   // ------------------------------------------------------------ statements and results
 
+  /** session.sql(text, options): a statement to run with execute(); getOption reads its options. */
   static final class GExecute extends Methods {
     private static final Set<String> NAMES = Set.of("execute", "getOption");
     private final GSession session;
@@ -445,6 +459,7 @@ final class GuestSql {
     }
   }
 
+  /** session.prepare: bind, execute, executeMany (also executemany), deallocate, getOption. */
   static final class GPrepared extends Methods {
     private static final Set<String> NAMES = Set.of("bind", "execute", "deallocate", "getOption", "executeMany",
         "executemany");
@@ -494,7 +509,7 @@ final class GuestSql {
       this.row = row;
     }
 
-    /** One of NAMES (a switch: cheaper than the set, per row.x). */
+    /** getField, getLength or toArray (a switch: cheaper than a set, per row.x). */
     private static boolean method(String k) {
       return switch (k) {
         case "getField", "getLength", "toArray" -> true;
@@ -566,6 +581,7 @@ final class GuestSql {
     }
   }
 
+  /** A column's metadata (result.getColumns()): Oracle's getColumnName ... isPadded. */
   static final class GColumn extends Methods {
     private static final Set<String> NAMES = Set.of("getColumnName", "getColumnLabel", "getSchemaName",
         "getTableName", "getTableLabel", "getType", "getLength", "getFractionalDigits", "getCharacterSetName",
@@ -639,6 +655,7 @@ final class GuestSql {
 
   // ------------------------------------------------------------ schemas, tables, routines
 
+  /** A schema (session.getSchema ...): its tables and stored routines. */
   static final class GSchema extends Methods {
     private static final Set<String> NAMES = Set.of("existsInDatabase", "getTable", "getTables", "getName",
         "getSession", "getFunction", "getProcedure");
@@ -675,6 +692,7 @@ final class GuestSql {
     }
   }
 
+  /** A table or view of a schema (schema.getTable ...). */
   static final class GTable extends Methods {
     private static final Set<String> NAMES = Set.of("existsInDatabase", "count", "isView", "getName", "getSchema",
         "getSession");
@@ -708,7 +726,10 @@ final class GuestSql {
     }
   }
 
-  /** A stored routine as a guest function; f.close() releases it. */
+  /**
+   * A stored routine as a guest function; f.close() closes it: later calls and a second close()
+   * fail.
+   */
   static final class GRoutine extends Methods implements ProxyExecutable {
     private static final Set<String> NAMES = Set.of("close");
     private final Routine r;

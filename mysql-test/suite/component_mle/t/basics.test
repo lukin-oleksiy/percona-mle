@@ -108,6 +108,10 @@ SET GLOBAL mle.heap_max = 1.5e9;
 SET GLOBAL mle.max_workers = 8, GLOBAL mle.spin_us = 0,
   GLOBAL mle.interrupt_grace_ms = 200;
 SELECT @@mle.max_workers, @@mle.spin_us, @@mle.interrupt_grace_ms;
+--echo # The grace period is at least 100 ms (protocol Appendix A).
+SET GLOBAL mle.interrupt_grace_ms = 0;
+SELECT @@mle.interrupt_grace_ms;
+SET GLOBAL mle.interrupt_grace_ms = 200;
 
 --echo # What mysqld executes and where is read-only (like plugin_dir).
 --error ER_INCORRECT_GLOBAL_LOCAL_VAR

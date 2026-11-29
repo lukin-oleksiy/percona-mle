@@ -1446,7 +1446,8 @@ Errors the host itself raises use the same reply, among them:
 
 * an action not allowed in the id's state, wrong counts of values;
 * limits (open statements, memory held by results, request bytes, §10.7;
-  a result too large for a message, §5.3);
+  a result too large for a message, §5.3; a result set of more than 4096
+  columns, §12);
 * SQL other than CLOSE while serving PREPARE; SQL where the server does not allow it (a
   stored function or trigger); nesting too deep; a statement the host does
   not run for a routine (such as creating a library);
@@ -1763,7 +1764,7 @@ The last column says who keeps the limit and what happens beyond it.
 | Message from the host | 1 GiB | host; what would exceed it fails (§5.3) |
 | Values in one list (arguments, SQL params, OUT params) | 65535 | sender; from a worker beyond it a violation; guest excess becomes an error in the worker (§10.6) |
 | Params, imports in PREPARE | 65535 each | host |
-| Columns of a result set | 4096 | host |
+| Columns of a result set | 4096 | host; a result set with more is an ERROR (§10.4) |
 | Warnings in one list | 65535 | host (it cuts the list) |
 | OPTIONS, DROP, RESET | one chunk, ≤ 64 KiB | host |
 | Settings in OPTIONS | 256; a name ≤ 64 bytes, a value ≤ 1024 bytes; `time_zone` ≤ 64 bytes; all within the message's 64 KiB (the host refuses a setting that would exceed it when it is set) | host |
@@ -2441,7 +2442,7 @@ Limits of the language (§9.4):
 | Worker | Kept across RESET |
 |---|---|
 | `jvm`, `v8` | JavaScript `globalThis`; loaded libraries |
-| `jvm`, `cpython` | Python modules already imported |
+| `jvm`, `cpython` | Python modules already imported; loaded libraries |
 
 Not kept: the Python `decimal` context of the thread that runs routines
 and the precision of `decimal.DefaultContext` (B.4).

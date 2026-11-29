@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "values.hpp"
+#include "worker.hpp"
 
 /** What ends the worker (worker/common/mailbox.cc) is an exception here, so that a test can see it. */
 struct ProtocolFailure {
@@ -585,6 +586,23 @@ TEST_F(V8Values, Malformed) {
 }
 
 }  // namespace
+
+// The DBA's package files that api.js's require() may look at (MVP doc review): below the package
+// directory only, as package_file always checked; the directory checks once took any path that
+// merely began with it.
+TEST(V8PackagePaths, OnlyBelowThePackageDirectory) {
+  using mle::v8w::package_path_allowed;
+  const std::string p = "/var/lib/mle/packages/js";
+  EXPECT_TRUE(package_path_allowed(p, p + "/node_modules/a/index.js", false));
+  EXPECT_TRUE(package_path_allowed(p, p + "/node_modules", true));
+  EXPECT_TRUE(package_path_allowed(p, p, true));
+  EXPECT_FALSE(package_path_allowed(p, p, false));
+  EXPECT_FALSE(package_path_allowed(p, p + "-other/x.js", false));
+  EXPECT_FALSE(package_path_allowed(p, p + "-other", true));
+  EXPECT_FALSE(package_path_allowed(p, p + "/../secret.js", false));
+  EXPECT_FALSE(package_path_allowed(p, p + "/a/..", true));
+  EXPECT_FALSE(package_path_allowed("", "/x", true));
+}
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);

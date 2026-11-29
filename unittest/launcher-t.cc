@@ -56,6 +56,7 @@
 #include "escape_probes.h"
 #include "launcher_internal.h"
 #include "mle/codec.h"
+#include "mle/defaults.h"
 #include "mle/launcher.h"
 
 namespace mle_launcher_unittest {
@@ -934,3 +935,37 @@ TEST(MleLauncherCgroup, UnusableBaseFallsBackWithReason) {
 }
 
 }  // namespace mle_launcher_unittest
+
+TEST(MleLauncher, NumpyFoundWhereWorkersImportIt) {
+  // mle.pool_prewarm's numpy is kept only for a worker kind that can import numpy (MVP doc
+  // review): a worker that pre-warms it without numpy fails every start, and the launcher stops
+  // refilling its pool.
+  char tmpl[] = "/tmp/mle-numpy-XXXXXX";
+  ASSERT_NE(mkdtemp(tmpl), nullptr);
+  const std::string root = tmpl;
+  const auto make_numpy = [](const std::string &site) {
+    ASSERT_EQ(system(("mkdir -p '" + site + "/numpy'").c_str()), 0);
+    std::ofstream(site + "/numpy/__init__.py") << "";
+  };
+  mle::Layout l;
+  EXPECT_FALSE(mle::jvm_has_numpy(l));
+  EXPECT_FALSE(mle::cpython_has_numpy(l));
+  l.python_venv = root + "/venv";
+  l.cpython_site = root + "/site";
+  ASSERT_EQ(system(("mkdir -p '" + l.python_venv + "/lib/python3.13/site-packages' '" + l.cpython_site + "'").c_str()), 0);
+  EXPECT_FALSE(mle::jvm_has_numpy(l)) << "a venv without numpy";
+  EXPECT_FALSE(mle::cpython_has_numpy(l)) << "site-packages without numpy";
+  make_numpy(l.python_venv + "/lib/python3.13/site-packages");
+  make_numpy(l.cpython_site);
+  EXPECT_TRUE(mle::jvm_has_numpy(l));
+  EXPECT_TRUE(mle::cpython_has_numpy(l));
+  // From the DBA's packages only.
+  mle::Layout d;
+  d.package_dir = root + "/packages";
+  make_numpy(d.package_dir + "/python/site-packages");
+  EXPECT_TRUE(mle::jvm_has_numpy(d));
+  EXPECT_FALSE(mle::cpython_has_numpy(d));
+  make_numpy(d.package_dir + "/cpython/site-packages");
+  EXPECT_TRUE(mle::cpython_has_numpy(d));
+  ASSERT_EQ(system(("rm -rf '" + root + "'").c_str()), 0);
+}

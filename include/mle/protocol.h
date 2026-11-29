@@ -212,14 +212,12 @@ constexpr size_t kSqlCloseSize = 26;
 /** SQL_RESULT ERROR failed_row when the error does not answer EXECUTE_MANY. */
 constexpr uint32_t kNoRow = 0xFFFFFFFF;
 
-/** SQL flags (§10.2). kKeep (a kept statement, §10.1) is not accepted by
-    this host: the server's statement service binds a prepared statement to
-    the stored program call that prepared it (a statement handle keeps that
-    call's diagnostics area), so no statement can outlive its request. A
-    worker that sends it commits a violation (an unknown flag). */
+/** SQL flags (§10.2). Specification 1.0 defines bit 0 only; a worker that
+    sends another commits a violation (an unknown flag). A later minor version
+    may add one for a statement that outlives its request (Appendix A,
+    "Statements across calls"). */
 enum SqlFlag : uint8_t {
   kPassResultToClient = 1U << 0,
-  kKeep = 1U << 1,
 };
 constexpr uint8_t kKnownSqlFlags = kPassResultToClient;
 

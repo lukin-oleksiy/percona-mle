@@ -24,7 +24,10 @@ package com.percona.mle.api;
  * present). The sums SQL's REGR_* functions give (Oracle, PostgreSQL): {@link #n} (REGR_COUNT),
  * {@link #meanX} and {@link #meanY} (REGR_AVGX, REGR_AVGY), {@link #sxx}, {@link #syy} and {@link
  * #sxy} (REGR_SXX, REGR_SYY, REGR_SXY); {@link #slope}, {@link #intercept} and {@link #r2} are
- * REGR_SLOPE, REGR_INTERCEPT and REGR_R2. JSON with {@code String(r)} / {@code str(r)}.
+ * REGR_SLOPE, REGR_INTERCEPT and REGR_R2: when all y are equal, r is 0 (as scipy) and r2 is 1
+ * (as REGR_R2: the line fits exactly). All x equal is an error (REGR_* give NULL), as are fewer
+ * than 2 pairs. JSON with {@code
+ * String(r)} / {@code str(r)}.
  */
 public final class Regression {
   private final double slope, intercept, r, p, stderr, interceptStderr;
@@ -81,8 +84,8 @@ public final class Regression {
   /** Pearson's correlation of x and y. */
   public double r() { return r; }
 
-  /** The share of y's variance the line explains. */
-  public double r2() { return r * r; }
+  /** The share of y's variance the line explains (REGR_R2): 1 when all y are equal. */
+  public double r2() { return syy == 0 ? 1 : r * r; }
 
   /** The two-sided p-value of "the slope is 0". */
   public double pValue() { return p; }
@@ -126,7 +129,7 @@ public final class Regression {
   @Override
   public String toString() {
     return "{\"slope\": " + Stats.json(slope) + ", \"intercept\": " + Stats.json(intercept) + ", \"r\": "
-        + Stats.json(r) + ", \"r2\": " + Stats.json(r * r) + ", \"p\": " + Stats.json(p) + ", \"stderr\": "
+        + Stats.json(r) + ", \"r2\": " + Stats.json(r2()) + ", \"p\": " + Stats.json(p) + ", \"stderr\": "
         + Stats.json(stderr) + ", \"interceptStderr\": " + Stats.json(interceptStderr) + ", \"n\": " + n + "}";
   }
 }

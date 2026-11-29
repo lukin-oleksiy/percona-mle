@@ -210,6 +210,29 @@ CALL py_to_client();
 --echo #
 SELECT py_fns();
 
+--echo # A result read in part is drained into the worker before the next
+--echo # statement (independent review C14, as on the JVM and V8 workers):
+--echo # mysqld holds one such result, not one per statement.
+CREATE TABLE big (n INT PRIMARY KEY);
+INSERT INTO big WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 50) SELECT n FROM c;
+SET GLOBAL mle.sql_chunk_rows = 10, mle.sql_statements_max = 8;
+--write_file $MYSQLTEST_VARDIR/tmp/sql_py_partial.sql
+CREATE PROCEDURE py_partial(OUT r TEXT) LANGUAGE PYTHON AS $$
+    total = 0
+    first = session.run_sql("SELECT n FROM big WHERE n > ? ORDER BY n", [0])
+    total += first.fetch_one()[0]
+    for i in range(1, 31):
+        total += session.run_sql("SELECT n FROM big WHERE n > ? ORDER BY n", [i]).fetch_one()[0]
+    # The first result is still readable (its rows are in the worker now).
+    r = '%d %d' % (total, len(first.fetch_all()))
+$$;
+EOF
+--exec $MYSQL test < $MYSQLTEST_VARDIR/tmp/sql_py_partial.sql 2>&1
+--remove_file $MYSQLTEST_VARDIR/tmp/sql_py_partial.sql
+CALL py_partial(@r);
+SELECT @r;
+SET GLOBAL mle.sql_chunk_rows = DEFAULT, mle.sql_statements_max = DEFAULT;
+
 --disconnect con1
 --connection default
 DROP PROCEDURE py_vsimple;
@@ -226,8 +249,9 @@ DROP PROCEDURE py_types;
 DROP PROCEDURE py_params;
 DROP PROCEDURE py_rows;
 DROP PROCEDURE py_to_client;
+DROP PROCEDURE py_partial;
 DROP FUNCTION py_fns;
-DROP TABLE t1, tx, tp;
+DROP TABLE t1, tx, tp, big;
 REVOKE CREATE_PYTHON_ROUTINE, CREATE_JAVASCRIPT_ROUTINE ON *.* FROM root@localhost;
 --source include/wait_until_count_sessions.inc
 UNINSTALL COMPONENT "file://component_mle";

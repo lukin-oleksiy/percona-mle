@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * other is ignored. A request that is not interrupted takes no lock: the three are atomics.
  *
  * <ul>
- * <li>{@code state} is 0, or the running request's call_seq << 2 with the bits DELIVERED and
+ * <li>{@code state} is 0, or the running request's {@code call_seq << 2} with the bits DELIVERED and
  * ACTED. The decision "this INTERRUPT is for the running request" is a compare-and-set of
  * DELIVERED on a state that names the request; the request's end is a get-and-set to 0. One of
  * the two comes first, so an interrupt never reaches a later request.
@@ -78,6 +78,10 @@ final class Control implements Runnable {
     this.polyglot = polyglot;
   }
 
+  /**
+   * Starts the control thread ("mle-control", a daemon): it reads INTERRUPT datagrams from the
+   * control descriptor, and halts the worker when the host closes its end or a read fails.
+   */
   void start() {
     Thread t = new Thread(this, "mle-control");
     t.setDaemon(true);
@@ -236,11 +240,6 @@ final class Control implements Runnable {
 
   /** The serving thread's own: the interrupter of the request that ended, until it is taken. */
   private Thread ended;
-
-  /** Whether the running request's interrupt was delivered. */
-  boolean delivered() {
-    return (state.get() & DELIVERED) != 0;
-  }
 
   /**
    * Whether the running request's interrupt was delivered; if so, it counts as acted on: the

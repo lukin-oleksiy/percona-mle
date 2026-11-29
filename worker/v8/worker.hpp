@@ -54,12 +54,21 @@
 
 namespace mle::v8w {
 
+/** Whether api.js may look at path: the DBA's package directory itself (only as a directory) or
+    a path below it, with no "..". Landlock allows only that directory anyway; this keeps the
+    lookups from reaching next to it (`<package_dir>-other`, `<package_dir>/js/../x`). */
+inline bool package_path_allowed(const std::string &packages, const std::string &path, bool dir) {
+  if (packages.empty()) return false;
+  if ((path != packages || !dir) && !path.starts_with(packages + "/")) return false;
+  return path.find("/../") == std::string::npos && !path.ends_with("/..");
+}
+
 struct Config {
   /** The launcher's name of the worker class, for READY's info. */
   std::string cls = "v8";
   int spin = 2000;
   uint64_t heap_max = 512ULL << 20;
-  /** The DBA's npm packages (<package_dir>/js); empty: none. */
+  /** The DBA's npm packages (`<package_dir>/js`); empty: none. */
   std::string packages;
   /** Directories of ICU data files of the distribution's Node (/usr/share/node-22/icudata). */
   std::vector<std::string> icu_data;
@@ -90,7 +99,11 @@ class Worker {
   /** N.sql(action, scope, id, text, params, flags, width, integerType, decimalType): one SQL
       message and its reply (§10), nested requests served while it waits. Everything guest code
       can influence is checked here; the reply as an array (see worker.cc). Throws (a V8
-      exception, returns empty) on what cannot be sent. */
+      exception, returns empty) on bad arguments or a parameter it cannot convert, a handle of
+      another request, or when no SQL can be sent now; a parameter's toJSON or toString that threw
+      passes its exception on. A statement that does not fit a message (1153) or has more than
+      65535 values (1210) gets an ERROR reply instead, without a message, as do a FETCH without
+      rows and an EXECUTE of a statement that is not prepared. */
   v8::MaybeLocal<v8::Value> sql(const v8::FunctionCallbackInfo<v8::Value> &info);
   /** N.handBack(error, id, code, state, message): marks a SqlError as made from an SQL_RESULT
       ERROR, so that a routine that ends with it hands that error back (§10.8). */
@@ -128,7 +141,7 @@ class Worker {
     bool async = false;
     bool eval = false;  // entry <eval>: the value as text
     int script_id = 0;
-    /** The <eval> script, which fn runs (V8 has no handle that keeps a Script but a Global). */
+    /** The `<eval>` script, which fn runs (V8 has no handle that keeps a Script but a Global). */
     std::unique_ptr<v8::Global<v8::Script>> eval_script;
     /** The routine's schema (PREPARE). */
     std::string schema;
@@ -180,7 +193,13 @@ class Worker {
     }
   };
 
+  /** Serves one request of the host and posts its RESULT. For PREPARE, CALL and PARSE_LIBRARY
+      the status is fixed at the end (§11.1): EXHAUSTED when the V8 heap limit was reached,
+      INTERRUPTED when execution was terminated by an interrupt that was delivered, INTERNAL with
+      TAINTED (§11.5) when it was terminated without one; else what the request produced. */
   void handle(const common::Message &m);
+  /** A request the worker could not hold (§5.3; its id is not prepared): INTERNAL with TAINTED
+      for OPTIONS, DROP and RESET (at most 64 KiB), EXHAUSTED for any other. */
   void too_large(const common::Message &m, Request &q, Reply *reply);
   void prepare(const common::Message &m, Request &q, Reply *reply);
   void call(const common::Message &m, Request &q, Reply *reply);
@@ -194,11 +213,11 @@ class Worker {
   /** The buffer for a host message in chunks; nullptr if the worker cannot hold it. */
   std::byte *allocate(std::vector<std::byte> &buffer, size_t total);
 
-  /** Compiles a routine; on a compile error *error says it (and the function is empty). */
   /** Why name cannot be a parameter of a body-form routine (§9.2), or empty if it can. */
   std::string bad_parameter_name(const std::string &name);
   /** Whether a body uses await at its top level (Appendix B.7): parsed, after a regex pre-filter. */
   bool top_level_await(const std::string &body);
+  /** Compiles a routine; on a compile error *error says it (and the function is empty). */
   void compile(const std::string &name, const std::string &entry, const std::string &source, Routine &r,
                const std::vector<std::string> &param_names, const std::vector<uint8_t> &modes,
                const std::vector<std::string> &usings, std::string *error);
@@ -213,7 +232,10 @@ class Worker {
   /** Drops the microtasks that a failed request left: they would run in a later request. */
   void discard_microtasks();
 
-  /** Posts the RESULT of q. */
+  /** Posts the RESULT of q. A failure's Error is capped (§7.4); values that leave no room in a
+      message of 64 MiB become a GUEST_ERROR of language MLE-Type. Only PREPARE and CALL carry
+      console output: each stream keeps its last 1 MiB, and what fits in the room the rest leaves
+      (stderr at least half of it) is sent, the end of each stream kept; the rest is dropped. */
   void post_result(const Request &q, Reply &reply);
   /** Writes the statistics (§3.1): the worker is idle, with the heap's figures of now. */
   void write_stats();
@@ -314,12 +336,12 @@ class Worker {
       Guest code cannot read or forge it. */
   v8::Global<v8::Private> m_handed;
   Options m_options;
-  /** Local time of guest code's Dates (Appendix B.4): ICU's default zone as the zone of OPTIONS
-      (+00:00 without options). The zone text set last; empty: not set yet. */
   /** The platform's foreground tasks that are due, run now. */
   void run_platform_tasks();
   /** False if ICU does not know the zone (it is not set then). */
   bool set_local_zone(std::string_view zone);
+  /** Local time of guest code's Dates (Appendix B.4): ICU's default zone as the zone of OPTIONS
+      (+00:00 without options). The zone text set last; empty: not set yet. */
   std::string m_local_zone;
   std::unique_ptr<Values> m_values;
   std::unordered_map<uint64_t, std::shared_ptr<Routine>> m_routines;

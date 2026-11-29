@@ -394,10 +394,7 @@ v8::MaybeLocal<v8::Promise> Worker::dynamic_import(Local<v8::Context> ctx, Local
 // ------------------------------------------------------------ the DBA's files
 
 std::optional<std::string> Worker::package_file(const std::string &path) {
-  // Only below <package_dir>/js, and no ".." (Landlock allows only that directory anyway).
-  if (m_config.packages.empty() || !path.starts_with(m_config.packages + "/") ||
-      path.find("/../") != std::string::npos || path.ends_with("/.."))
-    return std::nullopt;
+  if (!package_path_allowed(m_config.packages, path, false)) return std::nullopt;
   struct stat st;
   if (stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return std::nullopt;
   std::ifstream in(path, std::ios::binary);
@@ -407,15 +404,13 @@ std::optional<std::string> Worker::package_file(const std::string &path) {
 }
 
 bool Worker::package_dir_exists(const std::string &path) {
-  if (m_config.packages.empty() || !path.starts_with(m_config.packages) || path.find("/../") != std::string::npos)
-    return false;
+  if (!package_path_allowed(m_config.packages, path, true)) return false;
   struct stat st;
   return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 }
 
 bool Worker::package_file_exists(const std::string &path) {
-  if (m_config.packages.empty() || !path.starts_with(m_config.packages) || path.find("/../") != std::string::npos)
-    return false;
+  if (!package_path_allowed(m_config.packages, path, false)) return false;
   struct stat st;
   return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }

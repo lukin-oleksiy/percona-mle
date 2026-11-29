@@ -39,6 +39,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <sstream>
 #include <vector>
 
 #include "mle/defaults.h"
@@ -317,8 +318,8 @@ bool start_locked(const Settings &s, std::string *error, std::string *info) {
   const std::string zone = system_time_zone();
   options.extra_jvm_options.push_back(
       "-Duser.timezone=" + (zone[0] == '+' || zone[0] == '-' ? "GMT" + zone : zone));
-  // Undocumented, for diagnosing worker starts: workers write to mysqld's
-  // stderr (the error log) instead of nowhere.
+  // For diagnosing worker starts, not for production (README, Diagnostics):
+  // workers write to mysqld's stderr (the error log) instead of nowhere.
   if (const char *e = getenv("MLE_WORKER_STDERR"); e != nullptr && *e == '1')
     options.inherit_stderr = true;
   // Diagnostics (README): more options for the JVM workers (GC logging and
@@ -349,16 +350,36 @@ bool start_locked(const Settings &s, std::string *error, std::string *info) {
                   " (a diagnostic setting; unset it for production)");
     }
   }
+  // numpy pre-warmed in a worker that cannot import it would fail every
+  // start of that kind, and its pool would stop refilling: such a kind
+  // pre-warms Python without numpy, and the error log says so.
+  const auto without_numpy = [&](const char *kind_text, const char *instead) {
+    std::vector<std::string> kept;
+    std::string item;
+    std::istringstream in(options.prewarm);
+    while (std::getline(in, item, ',')) {
+      if (item == "numpy") item = instead;
+      if (!item.empty() && std::find(kept.begin(), kept.end(), item) == kept.end()) kept.push_back(item);
+    }
+    std::string items;
+    for (const std::string &k : kept) items += (items.empty() ? "" : ",") + k;
+    log_warning(std::string("mle.pool_prewarm names numpy, but numpy is not installed for the ") + kind_text +
+                " worker: its workers start without it");
+    return items;
+  };
+  const bool prewarm_numpy = ("," + options.prewarm + ",").find(",numpy,") != std::string::npos;
   for (const WorkerKind kind : kinds) {
     mle::JvmClassOptions o = options;
     o.name = kind_name(kind);
     switch (kind) {
       case WorkerKind::kJvm:
+        if (prewarm_numpy && !mle::jvm_has_numpy(layout)) o.prewarm = without_numpy("JVM", "python");
         config.classes.push_back(mle::jvm_worker_class(layout, o));
         break;
       case WorkerKind::kCPython:
         o.memory_max = s.cpython_memory_max;
         o.pool_size = s.cpython_pool_size;
+        if (prewarm_numpy && !mle::cpython_has_numpy(layout)) o.prewarm = without_numpy("CPython", "");
         config.classes.push_back(mle::cpython_worker_class(layout, o));
         break;
       case WorkerKind::kV8: {

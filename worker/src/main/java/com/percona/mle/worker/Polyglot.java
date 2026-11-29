@@ -50,16 +50,20 @@ import org.graalvm.polyglot.proxy.ProxyExecutable;
  * JS and Python routines: one polyglot Context per worker (created on first use), shared with
  * Java routines (Mle.context()), so cross-language calls stay inside the process.
  *
- * <p>A routine's source defines a function named by the entry. JS sources are evaluated in their
- * own function scope, Python sources in their own module namespace; globalThis and Python
- * builtins are shared by the session (Oracle-style scoping rules come in Phase 4 and 7).
+ * <p>A routine's source either defines a function named by the entry, or, with the entry "", is
+ * the routine's body (the body form, Oracle's CREATE ... AS $$ body $$), which the worker makes
+ * into a function (JavaScript: JsOracle). With an entry, JS sources are evaluated in their own
+ * function scope and Python sources in their own module namespace; globalThis and Python builtins
+ * are shared by the session. The body form gets fresh globals per call: a new globalThis over the
+ * shared one (JavaScript), a copy of the prepared globals (Python).
  *
- * <p>Value conversions (Phase 3 defaults; the Oracle rules come with Phase 4, Python's with 7):
- * integers as numbers (JS: as strings beyond 2^53), DECIMAL as string (JS) / Decimal (Python),
- * dates as Date / datetime (UTC), TIME as string / timedelta, JSON parsed, BLOB as Uint8Array /
- * bytes, VECTOR as Float32Array / numpy float32 array (array.array without numpy).
+ * <p>Value conversions (JavaScript's body form: Oracle's, see JsOracle): integers as numbers (JS:
+ * as strings beyond 2^53), DECIMAL as string (JS) / Decimal (Python), dates as Date / datetime in
+ * the zone of OPTIONS, TIME as string / timedelta, JSON parsed, BLOB as Uint8Array / bytes, VECTOR
+ * as Float32Array / numpy float32 array (array.array without numpy).
  *
- * <p>System properties: mle.python.venv (a GraalPy venv, e.g. with numpy).
+ * <p>System properties: mle.python.venv (a GraalPy venv, e.g. with numpy), mle.packages (the
+ * DBA's packages: npm packages in js/node_modules, Python packages in python/site-packages).
  */
 final class Polyglot {
   /** GraalPy is optional (package percona-mle-python, 21-packaging.md §2). */
@@ -127,10 +131,11 @@ final class Polyglot {
   }
 
   /**
-   * A prepared routine. Body form (entry ""): js is set for JavaScript; Python routines with OUT
-   * parameters return (result, out1, ...), outs gives the parameters' indexes. call is what a CALL
-   * executes: fn, or for a Python routine with DECIMAL values fn wrapped to take and give them as
-   * text (decimal_call); libraries are bound to fn.
+   * A prepared routine. Body form (entry ""): js is set for JavaScript; Python body-form routines
+   * with OUT/INOUT parameters return (result, param1, ...) with all parameters; outs gives the
+   * OUT/INOUT indexes. call is what a CALL executes: fn, or for a Python routine with DECIMAL
+   * values fn wrapped to take and give them as text (decimal_call). For Python the USING libraries
+   * are bound to fn before each call.
    */
   record Routine(String language, Value fn, Value call, Value[] converters, Values.ParamType ret, Values.ParamType[] params,
       int[] outs, JsOracle.Routine js, List<LibraryFileSystem.Import> imports) {
@@ -139,8 +144,6 @@ final class Polyglot {
     }
   }
 
-  /** Scheme of the URIs of routine sources (stack frames are kept only for these). */
-  static final String ROUTINE_SCHEME = "mle-routine";
   /**
    * Routine sources are file URIs below this (virtual, never read) directory, so that module paths
    * in them ("/schema/library") resolve to files of LibraryFileSystem (Phase 6).
@@ -152,8 +155,8 @@ final class Polyglot {
   }
 
   static boolean isRoutineUri(java.net.URI uri) {
-    return uri != null && ("file".equals(uri.getScheme()) && uri.getPath() != null
-        && uri.getPath().startsWith(ROUTINE_DIR) || ROUTINE_SCHEME.equals(uri.getScheme()));
+    return uri != null && "file".equals(uri.getScheme()) && uri.getPath() != null
+        && uri.getPath().startsWith(ROUTINE_DIR);
   }
 
   private final Console console;
@@ -468,6 +471,7 @@ final class Polyglot {
     return LANGUAGES.contains(language);
   }
 
+  /** The Context, or null while none is created (for another thread: it does not create one). */
   Context contextIfCreated() {
     return context;
   }
@@ -1205,8 +1209,8 @@ final class Polyglot {
 
   /**
    * A database library's module for a routine of any language: a Python library as a Python module
-   * (evaluated once per version), a JavaScript library as its module namespace. Java libraries are
-   * for Java routines.
+   * (evaluated once per version), a JavaScript library as its module namespace, a Java library as a
+   * namespace of its classes' static sides.
    */
   Object libraryModule(String schema, String name) {
     LibraryFileSystem.Library l;
@@ -1435,12 +1439,13 @@ final class Polyglot {
 
   /**
    * import_js(name) / Mle.importJs: an npm package (Phase 6) for any language: require() for
-   * CommonJS, else import() of an ES module.
+   * CommonJS; else the ES module's namespace, loaded synchronously through a wrapper module and
+   * kept per specifier.
    */
   Value importJs(String name) {
     Context c = jsContext();
-    // An ES module (or no such CommonJS module) goes to import(); a CommonJS module's own failure
-    // while it loads is the routine's to see.
+    // An ES module (or no such CommonJS module) goes to the wrapper module (jsModule); a CommonJS
+    // module's own failure while it loads is the routine's to see.
     Value required = c.eval("js", """
         (n) => {
           try { return require(n) } catch (e) {
@@ -1550,6 +1555,10 @@ final class Polyglot {
     return at > 0 && pythonSources.contains(file) ? file.substring(0, at) : file;
   }
 
+  /**
+   * RESET: forgets the prepared routines and their sources, and restores Python's decimal context;
+   * the Context stays.
+   */
   void reset() {
     // Appendix B.4/B.6: the decimal context guest code may have changed does not reach the next session.
     if (python != null) pythonHelper0(context, "decimal_context").execute();
@@ -2063,6 +2072,7 @@ final class Polyglot {
     return frames;
   }
 
+  /** The language id of e's innermost guest frame ("js", "python" ...); "" without one. */
   static String languageOf(PolyglotException e) {
     for (PolyglotException.StackFrame f : e.getPolyglotStackTrace())
       if (f.isGuestFrame() && f.getLanguage() != null) return f.getLanguage().getId();

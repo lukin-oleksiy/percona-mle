@@ -79,11 +79,15 @@ bool g_tainted = false;
 // kDelivered set once an interrupt was delivered to it. g_last is the highest call_seq begun,
 // g_pending an INTERRUPT that came before its request (0: none).
 //
-// The serving thread stores g_run at begin() and then loads g_pending; the control thread stores
-// g_pending and then loads g_run again. Both pairs are sequentially consistent, so at least one
-// side sees the other's store: an INTERRUPT that races with the begin of its request is delivered
-// by one of them, and the compare-exchange that sets kDelivered lets only one deliver. end()
-// exchanges g_run for 0, after which no compare-exchange for that request succeeds.
+// At begin() the serving thread stores g_run, then g_last, then loads g_pending; the control thread
+// loads g_last before g_run (as the JVM worker's Control does), so one that finds g_last at seq
+// also finds g_run at seq, delivered or ended, and one that finds g_last below seq takes the
+// pending path: an INTERRUPT is never taken for an old one while its request begins. On that path
+// the control thread stores g_pending and then loads g_run again. Both pairs are sequentially
+// consistent, so at least one side sees the other's store: an INTERRUPT that races with the begin
+// of its request is delivered by one of them, and the compare-exchange that sets kDelivered lets
+// only one deliver. end() exchanges g_run for 0, after which no compare-exchange for that request
+// succeeds.
 //
 // g_deliver_lock is held from that compare-exchange to the return of the engine's hook, and
 // end() takes it once when it finds kDelivered: so the hook is never running, nor still to be
@@ -258,9 +262,10 @@ void *control_thread(void *) {
     uint64_t seq;
     std::memcpy(&seq, buf.data() + 1, sizeof seq);
     if (seq == 0 || (seq & kDelivered) != 0) continue;  // no request has such a call_seq
+    const uint64_t last = g_last.load();  // before g_run: see above
     if (g_run.load() == seq) {
       deliver(seq);
-    } else if (seq > g_last.load()) {
+    } else if (seq > last) {
       // Not begun yet: pending. The request may have begun meanwhile (see above).
       g_pending.store(seq);
       if (g_run.load() == seq) deliver(seq);
@@ -324,6 +329,9 @@ void Mailbox::failed_ready(std::string_view info) {
   std::string text(info.substr(0, 4096));
   for (char &c : text)
     if (static_cast<unsigned char>(c) >= 0x80) c = '?';
+  // After READY (a runtime that fails while serving) there is no READY to fail: the process ends
+  // with the reason in the error log, and the host reports the worker's death (§11.4).
+  if (g_posted != 0) die("cannot serve: ", text, 1);
   Writer wr(arena());
   (void)(wr.put<uint32_t>(w::kVersion) && wr.str(text));
   post(static_cast<uint32_t>(w::Op::kReady), static_cast<uint32_t>(w::Status::kInternal), 0, 0,
@@ -414,10 +422,12 @@ void Mailbox::stats(uint32_t state, uint64_t heap_used, uint64_t heap_max, uint6
 }
 
 void Interrupts::begin(uint64_t seq, bool interruptible) {
-  g_last.store(seq);
   if (interruptible) {
-    g_run.store(seq);
+    g_run.store(seq);  // before g_last: see above
+    g_last.store(seq);
     if (g_pending.load() == seq) deliver(seq);
+  } else {
+    g_last.store(seq);
   }
   g_pending.store(0, std::memory_order_relaxed);
 }

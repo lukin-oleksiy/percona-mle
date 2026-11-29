@@ -339,7 +339,7 @@ bool reg(const char *name, int flags, const char *comment,
   return false;
 }
 
-/** <plugin dir>/mle */
+/** `<plugin dir>/mle` */
 std::string default_dir() {
   char buffer[4096];
   void *value = buffer;
@@ -530,9 +530,9 @@ bool register_settings() {
           "of js (JavaScript, ~150 ms and ~20 MB per worker; without it a "
           "worker sets JavaScript up on its first JavaScript call), python "
           "(GraalPy started, ~1-5 s and ~355 MB), numpy (Python and numpy, "
-          "~570 MB; CPython workers import numpy) and vectors (the vector "
-          "helper's kernels compiled, ~2 CPU-seconds while a pool worker "
-          "waits). See docs/prewarming.md. Can be changed while no session "
+          "~570 MB; CPython workers import numpy; a kind without numpy skips "
+          "it) and vectors (the vector helper's kernels compiled, ~2 "
+          "CPU-seconds while a pool worker waits). See docs/prewarming.md. Can be changed while no session "
           "holds a worker; restarts the engine.",
           check_prewarm, update_prewarm, &pool_prewarm, &g_pool_prewarm))
     return true;
@@ -583,12 +583,14 @@ bool register_settings() {
 
   uint_check_arg_s grace;
   grace.def_val = 1000;
-  grace.min_val = 0;
+  // The specification's advice (Appendix A): not below about 100 ms, else
+  // a worker that is about to stop is killed instead.
+  grace.min_val = 100;
   grace.max_val = 600000;
   grace.blk_sz = 0;
   if (reg("interrupt_grace_ms", PLUGIN_VAR_INT | PLUGIN_VAR_UNSIGNED,
           "Milliseconds a worker has to stop a killed statement's routine "
-          "before the worker is killed.",
+          "before the worker is killed (at least 100).",
           nullptr, update_timing, &grace, &g_interrupt_grace_ms))
     return true;
 

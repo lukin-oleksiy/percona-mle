@@ -25,16 +25,17 @@
   configured by default. Used by the component, the benchmark harness and
   the tests, so that all of them run workers the same way.
 
-  Installed layout (one directory, e.g. <plugin dir>/mle):
-    mle_launcher, mle_worker   executables
-    mle-worker.jar, deps/      the worker's Java code and GraalJS/GraalPy
-    resources/                 language resources, extracted at build time
-    python-venv/               GraalPy venv with numpy
-    mle.aot                    JDK AOT cache (optional)
-    cpython/                   the CPython worker (optional): mle_cpython_worker,
-                               python/ (its code), site-packages/ (numpy)
-    v8/                        the V8 worker (optional): mle_v8_worker (the
-                               distribution's V8 from libnode; exp note 63)
+  Installed layout (one directory, e.g. `<plugin dir>/mle`):
+
+      mle_launcher, mle_worker   executables
+      mle-worker.jar, deps/      the worker's Java code and GraalJS/GraalPy
+      resources/                 language resources, extracted at build time
+      python-venv/               GraalPy venv with numpy
+      mle.aot                    JDK AOT cache (optional)
+      cpython/                   the CPython worker (optional): mle_cpython_worker,
+                                 python/ (its code), site-packages/ (numpy)
+      v8/                        the V8 worker (optional): mle_v8_worker (the
+                                 distribution's V8 from libnode; exp note 63)
 */
 
 #include <cstdint>
@@ -50,7 +51,9 @@ struct Layout {
   std::string worker_exe;
   std::string worker_jar;
   std::string resource_cache;
-  /** The venv directory (with bin/python); empty: Python without packages. */
+  /** The venv directory, set only when it has a
+      `lib/python<version>/site-packages` (its bin/python need not be
+      there); empty: Python without packages. */
   std::string python_venv;
   /** Empty: no AOT cache. */
   std::string aot_cache;
@@ -60,21 +63,21 @@ struct Layout {
   std::string package_dir;
   /** GraalPy is installed (deps/python-language-*.jar; an optional package). */
   bool python = false;
-  /** The CPython worker (exp design note 62): <dir>/cpython/mle_cpython_worker;
+  /** The CPython worker (exp design note 62): `<dir>/cpython/mle_cpython_worker`;
       empty: not installed. */
   std::string cpython_exe;
-  /** Its Python code: <dir>/cpython/python (the package mle_cpython). */
+  /** Its Python code: `<dir>/cpython/python` (the package mle_cpython). */
   std::string cpython_code;
-  /** Its packages (numpy): <dir>/cpython/site-packages; empty: none. */
+  /** Its packages (numpy): `<dir>/cpython/site-packages`; empty: none. */
   std::string cpython_site;
-  /** Bytecode of its code kept apart (a build tree): <dir>/cpython/pycache; empty: none. */
+  /** Bytecode of its code kept apart (a build tree): `<dir>/cpython/pycache`; empty: none. */
   std::string cpython_pycache;
-  /** The V8 worker (exp design note 63): <dir>/v8/mle_v8_worker; empty: not installed. */
+  /** The V8 worker (exp design note 63): `<dir>/v8/mle_v8_worker`; empty: not installed. */
   std::string v8_exe;
 
   /** The installed layout below dir; optional parts that do not exist are
       left empty. Symlinks are resolved (the build tree has a layout of
-      symlinks for MTR: <build>/plugin_output_directory/mle). */
+      symlinks for MTR: `<build>/plugin_output_directory/mle`). */
   static Layout installed(const std::string &dir, const std::string &java_home);
 };
 
@@ -104,7 +107,8 @@ struct JvmClassOptions {
   /** A JVM worker with Python set up, idle this long between top-level
       requests, runs a full GC and malloc_trim (exp note 68 §8); 0: never. */
   uint32_t idle_trim_ms = 0;
-  /** Truffle and C2 compiler threads. */
+  /** Truffle's compiler threads (polyglot.engine.CompilerThreads); the
+      JVM's (-XX:CICompilerCount) get at least 2. */
   int compiler_threads = 2;
   bool inherit_stderr = false;
   std::vector<std::string> extra_jvm_options;
@@ -118,18 +122,30 @@ ClassConfig jvm_worker_class(const Layout &layout,
                              const JvmClassOptions &options = {});
 
 /** The V8 worker class (exp design note 63; LANGUAGE JS): mle_v8_worker with
-    the V8 heap limit (--heap-mb) and the DBA's npm packages
-    (<package_dir>/js); limits, environment and hidden paths as for the JVM
-    class. */
+    the V8 heap limit heap_max (bytes; --heap-mb) and the DBA's npm packages
+    (`<package_dir>/js`). Limits and hidden paths as for the JVM class, but
+    no memory.high (0), an empty environment, and --message-mb (a quarter of
+    memory_max, at least 16 MiB). */
 ClassConfig v8_worker_class(const Layout &layout, const JvmClassOptions &options,
                             uint64_t heap_max);
 
 /** The CPython worker class (exp design note 62; LANGUAGE CPYTHON):
     mle_cpython_worker with its code, its site-packages and the DBA's CPython
-    packages (<package_dir>/cpython/site-packages) on sys.path; limits,
-    environment and hidden paths as for the JVM class. */
+    packages (`<package_dir>/cpython/site-packages`) on sys.path. Limits,
+    environment and hidden paths as for the JVM class (MLE_PREWARM_NUMPY=1
+    added when prewarm names numpy), but no memory.high (0), and with
+    --message-mb (a quarter of memory_max, at least 16 MiB). */
 ClassConfig cpython_worker_class(const Layout &layout,
                                  const JvmClassOptions &options = {});
+
+/** Whether the JVM worker's GraalPy can import numpy: from the GraalPy venv
+    or the DBA's `<package_dir>/python/site-packages`. A worker that pre-warms
+    numpy without it fails its start (mle.pool_prewarm). */
+bool jvm_has_numpy(const Layout &layout);
+
+/** Whether the CPython worker can import numpy: from its own site-packages
+    or the DBA's `<package_dir>/cpython/site-packages`. */
+bool cpython_has_numpy(const Layout &layout);
 
 }  // namespace mle
 

@@ -646,6 +646,10 @@ struct WorkerTestAccess {
   static void post(Worker &w, wire::Op op, const std::string &body) {
     w.post(op, 0, body.data(), body.size(), body.size());
   }
+  /** One chunk without MORE whose len is not its message's total_len. */
+  static void post_chunk(Worker &w, wire::Op op, const std::string &body, size_t total) {
+    w.post(op, 0, body.data(), body.size(), total);
+  }
 };
 }  // namespace mle
 
@@ -657,6 +661,20 @@ TEST_P(WorkerConformance, MalformedHostMessageEndsTheWorker) {
   std::string body(8 + 8 + 4, '\0');
   body[0] = 0x7f;  // routine id 127, never prepared
   WorkerTestAccess::post(host->worker, wire::Op::kCall, body);
+  ASSERT_TRUE(host->worker.process().wait_exit(10000)) << "the worker did not exit";
+  const auto info = host->worker.process().exit_info(1000);
+  EXPECT_TRUE(info.known && info.status != 0) << info.describe();
+}
+
+TEST_P(WorkerConformance, ChunkLongerThanItsMessageEndsTheWorker) {
+  // §5.2: a worker checks of each chunk its len, at most the arena and the bytes still due. The
+  // chunk is a valid OPTIONS of its len; total_len says fewer bytes (but more than an inline
+  // body). Every worker kind ends (the JVM worker now where the chunk arrives, as the others).
+  OptionsMsg options;
+  options.settings.push_back({"x_unknown", std::string(64, 'v')});  // a worker ignores names it does not know (§9.8)
+  std::string body;
+  encode(options, &body);
+  WorkerTestAccess::post_chunk(host->worker, wire::Op::kOptions, body, wire::kInlineBody + 1);
   ASSERT_TRUE(host->worker.process().wait_exit(10000)) << "the worker did not exit";
   const auto info = host->worker.process().exit_info(1000);
   EXPECT_TRUE(info.known && info.status != 0) << info.describe();
@@ -1085,6 +1103,24 @@ TEST_P(WorkerConformance, InterruptAtTheStart) {
   EXPECT_TRUE(host->worker.usable());
   ASSERT_EQ(host->call(2, {Value::i64(3)}, &res), 0u) << error_of(res);
   EXPECT_EQ(*res.ret, Value::i64(3));
+}
+
+TEST_P(WorkerConformance, InterruptAtTheStartRepeated) {
+  // §11.1: an INTERRUPT sent as soon as the request is posted races with the worker's begin of
+  // it; none may be lost (the worker would run on until the grace period ends it: kKilled). The
+  // native workers once loaded the running call_seq before the last one begun, and could drop
+  // such an INTERRUPT as old. A race of nanoseconds: repeated here, not proved; with a 20 ms
+  // sleep put between begin()'s two stores, the old order lost the first call's INTERRUPT and
+  // this order lost none of 300.
+  ResultMsg res;
+  ASSERT_EQ(prepare(1, "sleep", {}, kBigint, &res), 0u) << error_of(res);
+  for (int i = 0; i < 300; ++i) {
+    host->hooks.polls = 0;
+    host->hooks.kill_at_poll = 2;  // the first poll is before the CALL is sent; the second after
+    ASSERT_EQ(host->call(1, {}, &res), u(Outcome::kInterrupted)) << "call " << i << ": " << error_of(res);
+    ASSERT_TRUE(host->worker.usable()) << "call " << i;
+  }
+  host->hooks.kill_at_poll = 0;
 }
 
 TEST_P(WorkerConformance, TooManySqlParameters) {

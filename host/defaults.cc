@@ -119,7 +119,6 @@ ClassConfig jvm_worker_class(const Layout &layout, const JvmClassOptions &o) {
       // ThreadWatch: the thread containers list virtual threads too (also
       // in the AOT cache's options, worker/CMakeLists.txt, mle_aot_cache).
       "--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED",
-      "-Dmle.class=" + o.name,
       // The worker's memory watcher forces GCs below this limit (exp note 30).
       "-Dmle.memoryMax=" + std::to_string(o.memory_max),
       "-Dmle.vectorThreads=" + std::to_string(o.vector_threads),
@@ -223,6 +222,28 @@ ClassConfig v8_worker_class(const Layout &layout, const JvmClassOptions &o, uint
   c.env.clear();
   bound_messages(c, o);
   return c;
+}
+
+namespace {
+
+/** A numpy package in one of the site-packages directories that pattern names (a glob). */
+bool numpy_below(const std::string &pattern) {
+  glob_t g{};
+  const bool found = glob((pattern + "/numpy/__init__.py").c_str(), 0, nullptr, &g) == 0 && g.gl_pathc > 0;
+  globfree(&g);
+  return found;
+}
+
+}  // namespace
+
+bool jvm_has_numpy(const Layout &layout) {
+  return (!layout.python_venv.empty() && numpy_below(layout.python_venv + "/lib/python*/site-packages")) ||
+         (!layout.package_dir.empty() && numpy_below(layout.package_dir + "/python/site-packages"));
+}
+
+bool cpython_has_numpy(const Layout &layout) {
+  return (!layout.cpython_site.empty() && numpy_below(layout.cpython_site)) ||
+         (!layout.package_dir.empty() && numpy_below(layout.package_dir + "/cpython/site-packages"));
 }
 
 }  // namespace mle

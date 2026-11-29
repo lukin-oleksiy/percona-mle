@@ -307,7 +307,7 @@ def _row_temporal(tag, year, month, day, hour, minute, second, micro, neg):
 # The codec's rules for values of rows (PySql.value): DECIMAL as Decimal (as float with the
 # decimalType NUMBER), zero dates as None (_row_temporal). Routine arguments keep the worker's
 # (DECIMAL always as Decimal; wire.temporal: zero dates also None). The worker gives the codec
-# both sets of helpers once (worker.main); each decode call says which rules apply.
+# both sets of helpers once (worker.start); each decode call says which rules apply.
 _RULES_ROWS, _RULES_ROWS_NUMBER = 1, 2
 
 
@@ -636,6 +636,8 @@ def _reply(t):
 _COLUMN_MODE = {wire.T_VECTOR: wire.MODE_VECTOR, wire.T_I64: wire.MODE_INT64, wire.T_U64: wire.MODE_INT64,
                 wire.T_F64: wire.MODE_FLOAT64, wire.T_F32: wire.MODE_FLOAT64}
 
+# The actions that run a statement: a result read in part is drained before them (SqlResult).
+_STARTS = frozenset((EXECUTE, PREPARE, EXECUTE_PREPARED, EXECUTE_MANY))
 _REPLACED = 'the result was replaced by a new execution of its prepared statement'
 # A last batch of at most this many rows is decoded when it arrives (SqlResult._set_raw).
 _EAGER_ROWS = 16
@@ -648,7 +650,12 @@ class SqlResult:
     position, count) until they are needed, then decode_rows makes the rows (or decode_columns the
     columns).
 
-    owned: a statement run from text (not a prepared one), which close() closes in the host."""
+    owned: a statement run from text (not a prepared one), which close() closes in the host.
+
+    A result of a statement run from text that mysqld buffered whole (the host says how many rows)
+    and that the routine read in part is drained into the worker before the routine runs another
+    statement, so that mysqld holds at most one such result per call, as on the JVM and V8 workers
+    (SqlResult.java, sql.js; independent review C14)."""
     __slots__ = ('_api', '_id', '_scope', '_owned', '_options', '_number', '_has_data', '_columns', '_row_type',
                  '_rows', '_at', '_raw', '_more', '_more_results', '_affected', '_insert_id', '_exec_us',
                  '_warnings', '_replaced', '_total', '__weakref__')
@@ -678,6 +685,25 @@ class SqlResult:
         self._exec_us = reply.exec_us
         self._warnings = reply.warnings
         self._total = reply.total  # None: the host does not know it
+        api = self._api
+        if api._partial:
+            api._drained(self)  # a former result set's rows are skipped
+        if self._owned and self._more and self._total is not None:
+            api._defer_drain(self)
+
+    def _drain(self):
+        """Another statement is about to run: the rows not read yet into the worker (see the class)."""
+        if not self._more or self._replaced:
+            return
+        self._materialize()
+        rows = self._rows[self._at:]
+        while self._more:
+            reply = self._fetch()
+            if reply.raw is not None:
+                body, pos, nrows = reply.raw
+                more, _ = _decode_rows_as(self._number, body, pos, nrows, len(self._columns), self._type())
+                rows += more
+        self._rows, self._at = rows, 0
 
     def _set_raw(self, reply):
         raw = reply.raw
@@ -704,6 +730,8 @@ class SqlResult:
         self._more_results = reply.more_results
         if reply.warnings or not reply.more:
             self._warnings = reply.warnings
+        if not reply.more and self._api._partial:
+            self._api._drained(self)
 
     def _type(self):
         t = self._row_type
@@ -745,6 +773,8 @@ class SqlResult:
 
     def _replace(self):
         """A new execution of the prepared statement replaced these results."""
+        if self._api._partial:
+            self._api._drained(self)
         self._replaced = True
         self._rows, self._at = [], 0
         self._set_raw_none()
@@ -852,6 +882,8 @@ class SqlResult:
 
     def close(self):
         """Ends the results; a statement run from text is closed in mysqld."""
+        if self._api._partial:
+            self._api._drained(self)
         if self._owned and (self._more or self._more_results) and not self._replaced:
             self._api._send(CLOSE, self._scope, self._id)
         self._rows, self._at = [], 0
@@ -1008,8 +1040,8 @@ class PreparedStatement:
         notes 51, 52), in as few messages as fit the mailbox. For statements that return no rows.
         Stops at the first failing row (SqlError.row says which); the rows before it stay written.
         Returns the sum of the affected rows. An INSERT or REPLACE of one row of values into an
-        InnoDB table, with at least 256 rows, runs as multi-row statements of up to 1,000 rows
-        (option batch_rewrite, True by default)."""
+        InnoDB table, in a strict sql_mode, with at least 256 rows, runs as multi-row statements of
+        up to 1,000 rows (option batch_rewrite, True by default)."""
         return self._execute_many(_rows(_arg(a, 0)))
 
     executemany = execute_many
@@ -1285,8 +1317,8 @@ class Table:
 class Routine:
     """A stored function or procedure to call (Routine.java; Oracle's stored routine API). A function
     call is SELECT f(?, ...) and returns the value; a procedure call is CALL p(...), its result sets
-    are dropped, and its OUT and INOUT arguments are mysql.arg()s (passed through the user variables
-    @_mle_o1, ...)."""
+    are dropped (they go to the client if set_options set passResultToClient), and its OUT and INOUT
+    arguments are mysql.arg()s (passed through the user variables @_mle_o1, ...)."""
     __slots__ = ('_session', '_schema', '_name', '_procedure', '_closed')
 
     def __init__(self, session, schema, name, procedure):
@@ -1738,6 +1770,9 @@ class Api:
         self.d = dispatcher
         # Results whose last batch is still raw in the arena (SqlResult._raw).
         self._raw_results = _weakref.WeakSet()
+        # The result read in part to drain before the next statement, by request depth: (scope,
+        # SqlResult) of the request that ran it (SqlResult, "drained").
+        self._partial = {}
         # The options in force (OPTIONS): DECIMAL as Decimal (0) or float (1), and the zone.
         self.decimal_type = 0
         self.session = Session(self)
@@ -1745,6 +1780,7 @@ class Api:
     def reset(self):
         """RESET ends the options (§9.8) and the session's state."""
         self.decimal_type = 0
+        self._partial.clear()
         self.zone = _dt.timezone(_dt.timedelta(0))  # without options: +00:00 (§1)
         self.session._reset()
 
@@ -1777,6 +1813,30 @@ class Api:
             for r in list(self._raw_results):
                 r._materialize()
 
+    def _defer_drain(self, result):
+        """result's unread rows are drained before the request that ran it runs another statement;
+        a result deferred before it at this depth is drained now."""
+        q = _mlewire.request()
+        if q is None:
+            return
+        self._drain_partial(q)
+        self._partial[q[0]] = (q[1], result)
+
+    def _drained(self, result):
+        """result needs no draining any more (read to the end, closed, replaced or moved on)."""
+        for depth, (_, r) in list(self._partial.items()):
+            if r is result:
+                del self._partial[depth]
+
+    def _drain_partial(self, q=None):
+        """Before a statement runs: the result read in part by this request, into the worker."""
+        q = q or _mlewire.request()
+        if q is None:
+            return
+        e = self._partial.pop(q[0], None)
+        if e is not None and e[0] == q[1]:
+            e[1]._drain()
+
     def _send_text(self, text, params, flags):
         """An EXECUTE of text with params (a list or tuple of at most MAX_VALUES, or None), its
         message made in C++ (_mlewire.sql_text; N2, exp note 69 §7): as _send(EXECUTE, ...)."""
@@ -1786,6 +1846,8 @@ class Api:
             # The text is code: it is never repaired (§7.1).
             raise TypeError('the SQL statement is not well-formed Unicode (an unpaired surrogate)') from None
         _mlewire.mark()  # the C++ call loop leaves the end of this call to Python
+        if self._partial:
+            self._drain_partial()
         self.flush_raw()  # rows still in the arena are read before it is written over
         try:
             t = _sql_text(e, params if params else None, _encode_one, flags)
@@ -1803,6 +1865,8 @@ class Api:
         """One SQL message and its reply (§10; _mlewire.sql): a Reply, or the SqlError of an ERROR.
         scope and sid: the statement's handle, 0 for EXECUTE and PREPARE, which open one."""
         _mlewire.mark()  # the C++ call loop leaves the end of this call to Python
+        if self._partial and action in _STARTS:
+            self._drain_partial()
         n = 0
         b = None
         if msg is not None:

@@ -62,9 +62,9 @@ final class Mailbox {
 
   /**
    * The message received last: valid until the next receive (one object, reused). length bytes
-   * of body from offset 0, valid until the worker posts its next message. discarded: the worker
-   * could not hold the message (§5.3); the transfer was completed, and body is only its first
-   * bytes (at most 8).
+   * of body from offset 0: an inline or arena body is valid until the worker begins its next
+   * message; a reassembled one until the next receive. discarded: the worker could not hold the
+   * message (§5.3); the transfer was completed, and body is only its first bytes (at most 8).
    */
   static final class Message {
     int op;
@@ -281,7 +281,9 @@ final class Mailbox {
     }
     if (!hostOp(op)) throw ProtocolFailure.exit("op " + op + " from the host");
     boolean more = (flags & Wire.FLAG_MORE) != 0;
-    if (len > arenaSize) throw ProtocolFailure.exit("a chunk of op " + op + " of " + len + " bytes");
+    // §5.2: of each chunk its len, at most the arena and the bytes still due (the first: total).
+    if (len > arenaSize || len > total)
+      throw ProtocolFailure.exit("a chunk of op " + op + " of " + len + " bytes (message " + total + ")");
     // An inline message is one chunk (§5.1).
     if (total <= Wire.INLINE_BODY && (more || len != total))
       throw ProtocolFailure.exit("an inline message of op " + op + " in chunks");
@@ -355,8 +357,9 @@ final class Mailbox {
 
   /**
    * Writes the statistics (§3.1): for reporting only, and not on every request (MemoryWatch's
-   * thread writes them while calls run, the main thread at READY and after RESET). Any thread;
-   * nothing is synchronized. A heap without a limit has heap_max 0.
+   * thread writes them while calls run and when the worker goes idle, the main thread at READY,
+   * after RESET and after an idle trim). Any thread; nothing is synchronized. A heap without a
+   * limit has heap_max 0.
    */
   void stats(int state, long heapUsed, long heapMax) {
     region.set(ValueLayout.JAVA_LONG, Wire.OFF_STATS + Wire.STATS_HEAP_USED, heapUsed);

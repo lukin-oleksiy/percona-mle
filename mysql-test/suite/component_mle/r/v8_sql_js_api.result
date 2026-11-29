@@ -378,6 +378,14 @@ session.autocommit(false)
 const off = session.autocommit()
 session.autocommit(true)
 out.push('autocommit ' + before + ' ' + off + ' ' + session.autocommit())
+// A value's truth as JavaScript's, on every worker: NaN and 0n false, a huge BigInt true.
+const truth = []
+for (const v of [NaN, 0n, 2n ** 70n, 1]) {
+session.autocommit(v)
+truth.push(session.autocommit())
+}
+session.autocommit(true)
+out.push('autocommit of NaN, 0n, 2n**70n, 1: ' + truth.join(' '))
 r = out.join('\n')
 $mle$|
 CALL tx(@r);
@@ -387,6 +395,7 @@ TxSp1_<tag> mine 1
 TypeError: the savepoint name must not be empty
 1305 SAVEPOINT mine does not exist
 autocommit 1 0 1
+autocommit of NaN, 0n, 2n**70n, 1: 0 0 1 1
 SELECT * FROM tx;
 k
 1

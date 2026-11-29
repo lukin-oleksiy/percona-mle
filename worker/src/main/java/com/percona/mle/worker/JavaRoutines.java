@@ -47,8 +47,8 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
 /**
- * Java routines: compiled in memory with javac at PREPARE, each in its own class loader, called
- * through a MethodHandle.
+ * Java routines: compiled in memory with javac at PREPARE, each in its own class loader (a cache
+ * hit shares the cached routine's loader between ids), called through a MethodHandle.
  *
  * <p>Forms (D-14):
  *
@@ -58,22 +58,27 @@ import javax.tools.ToolProvider;
  *       SQL types (boxed, so NULL works: INT -> Integer, BIGINT -> Long, DECIMAL -> BigDecimal,
  *       DATETIME -> LocalDateTime, VECTOR -> float[], ...). OUT and INOUT parameters are one-element
  *       arrays (as in Oracle's OJVM): assign p[0].
- *   <li>Class (empty entry, the source declares a public class): the entry is its public static
- *       method named like the routine (case-insensitive), else its only public static method with
- *       one parameter per SQL parameter.
+ *   <li>Class (empty entry, the source declares a public class): among its public static methods
+ *       with one parameter per SQL parameter, the only one, else the one named like the routine
+ *       (case-insensitive).
  *   <li>Entry given (Phase 3 tests, harness): [package.]Class.method.
  * </ul>
  *
- * <p>The routine loader's parent sees only the JDK, com.percona.mle.api and com.percona.mle.sql. That is tidiness, not
- * security: the worker process is the sandbox. The polyglot API (org.graalvm.polyglot) is visible
- * too, for calls into JS and Python through Mle.context().
+ * <p>The routine loader's parent sees only the JDK, com.percona.mle.api, com.percona.mle.sql and
+ * the DBA's jars ({@code <mle.packages>/java}). That is tidiness, not security: the worker process
+ * is the sandbox. The polyglot API (org.graalvm.polyglot) is visible too, for calls into JS and
+ * Python through Mle.context().
  */
 final class JavaRoutines {
   static final String LOADER_PREFIX = "mle-routine-";
-  /** Loader names of database libraries and DBA jars (ThreadWatch looks for their code). */
+  /**
+   * Loader-name prefix of Java libraries loaded for JavaScript/Python (DBA jars: PACKAGE_LOADER);
+   * ThreadWatch looks for their code.
+   */
   static final String LIBRARY_LOADER_PREFIX = "mle-library-";
   static final String PACKAGE_LOADER = "mle-packages";
 
+  /** A routine or library that cannot be loaded (javac's errors, a bad entry ...): its message. */
   static final class CompileException extends Exception {
     private static final long serialVersionUID = 1L;
 
@@ -82,6 +87,7 @@ final class JavaRoutines {
     }
   }
 
+  /** A routine parameter: its name, mode (Wire.MODE_IN, MODE_OUT or MODE_INOUT) and SQL type. */
   record Param(String name, int mode, Values.ParamType type) {}
 
   /**
@@ -109,7 +115,7 @@ final class JavaRoutines {
 
   static final Map<String, Origin> origins = new java.util.concurrent.ConcurrentHashMap<>();
 
-  /** Body form: the class, the method and the line-1 prefix length. */
+  /** Body form: the class and the method (wrapBody computes the line-1 prefix). */
   private static final String BODY_CLASS = "MleRoutineBody";  // not Routine: com.percona.mle.sql.Routine
   private static final String BODY_METHOD = "call";
 
@@ -135,8 +141,13 @@ final class JavaRoutines {
       return size() > CACHE_MAX;
     }
   };
-  /** The API, then the DBA's third-party jars (14 §3), for every routine. */
-  private final ClassLoader apiLoader = packageLoader(new ApiLoader(JavaRoutines.class.getClassLoader()));
+  /**
+   * The API, then the DBA's third-party jars (14 §3): the parent of every routine's loader and of
+   * every Java library's (for JavaScript and Python), one per worker, so that the jars' classes
+   * are loaded once and their static state is one.
+   */
+  private static final ClassLoader API_LOADER = packageLoader(new ApiLoader(JavaRoutines.class.getClassLoader()));
+  private final ClassLoader apiLoader = API_LOADER;
   private JavaCompiler javac;
   private StandardJavaFileManager files;
   private final List<String> options = List.of(
@@ -144,7 +155,7 @@ final class JavaRoutines {
       "--add-modules", "jdk.incubator.vector",
       "-classpath", classPath());
 
-  /** The jars in <mle.packages>/java (sorted, for a stable order). */
+  /** The jars in {@code <mle.packages>/java} (sorted, for a stable order). */
   static List<java.nio.file.Path> packageJars() {
     String dir = System.getProperty("mle.packages", "");
     if (dir.isEmpty()) return List.of();
@@ -168,8 +179,6 @@ final class JavaRoutines {
     return packageLoader(JavaRoutines.class.getClassLoader());
   }
 
-  /** The routines' parent loader, shared by Java libraries loaded for other languages. */
-  private static final ClassLoader LIBRARY_PARENT = packageLoader(new ApiLoader(JavaRoutines.class.getClassLoader()));
   private static JavaRoutines libraryCompiler;
 
   /**
@@ -179,7 +188,7 @@ final class JavaRoutines {
   static synchronized Map<String, Class<?>> loadLibrary(String name, String source) throws CompileException {
     if (libraryCompiler == null) libraryCompiler = new JavaRoutines();
     Map<String, byte[]> bytes = libraryCompiler.compile(source, 0, name, List.of());
-    ClassLoader loader = new ClassLoader(LIBRARY_LOADER_PREFIX + name, LIBRARY_PARENT) {
+    ClassLoader loader = new ClassLoader(LIBRARY_LOADER_PREFIX + name, API_LOADER) {
       @Override
       protected Class<?> findClass(String n) throws ClassNotFoundException {
         byte[] b = bytes.get(n);
@@ -229,6 +238,7 @@ final class JavaRoutines {
     }
   }
 
+  /** A routine's class loader ("mle-routine-" + id): defines the classes javac compiled for it. */
   static final class RoutineLoader extends ClassLoader {
     private final Map<String, byte[]> classes;
 
@@ -262,6 +272,7 @@ final class JavaRoutines {
     if (cache.values().stream().noneMatch(c -> c.loaderName().equals(loader))) origins.remove(loader);
   }
 
+  /** RESET: forgets the prepared routines and their origins; the compile cache stays. */
   void reset() {
     routines.clear();
     origins.clear();
