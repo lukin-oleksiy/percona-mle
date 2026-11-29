@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <vector>
 
 namespace mle::cpython {
@@ -432,6 +433,35 @@ void append_text(PyObject *buffer, Tag tag, const char *s, size_t n) {
 }
 
 /** One value of a common type (PySql.kind's rules); false: the Python encoder takes it. */
+/** A VECTOR from a numpy array or an array.array of float32 in one dimension, contiguous (the forms
+    routines bind; N7, exp note 69 §7): tag, dimensions, padding to 16 bytes from the message start,
+    the floats, as Writer.vector writes them. False for any other value, also another dtype or a
+    size out of range: the Python encoder converts it or says why not. */
+bool encode_vector(PyObject *buffer, PyObject *v) {
+  const char *name = Py_TYPE(v)->tp_name;
+  if (std::strcmp(name, "numpy.ndarray") != 0 && std::strcmp(name, "array.array") != 0) return false;
+  Py_buffer view{};
+  if (PyObject_GetBuffer(v, &view, PyBUF_FORMAT | PyBUF_C_CONTIGUOUS) != 0) {
+    PyErr_Clear();
+    return false;
+  }
+  const std::unique_ptr<Py_buffer, decltype(&PyBuffer_Release)> release(&view, PyBuffer_Release);
+  const std::string_view format = view.format != nullptr ? view.format : "B";
+  const bool f32 = view.itemsize == 4 && (format == "f" || format == "<f" || format == "=f");
+  const Py_ssize_t dims = view.ndim == 1 && view.shape != nullptr ? view.shape[0] : 0;
+  if (!f32 || view.ndim != 1 || dims < 1 || dims > Py_ssize_t{wire::kMaxVectorDimensions}) return false;
+  const size_t data = size_t(dims) * 4;
+  const size_t at = size_t(PyByteArray_GET_SIZE(buffer)) + 1 + 4;
+  const size_t pad = (16 - at % 16) % 16;
+  std::byte *p = grow(buffer, 1 + 4 + pad + data);
+  p[0] = static_cast<std::byte>(Tag::kVector);
+  const auto n = static_cast<uint32_t>(dims);
+  std::memcpy(p + 1, &n, 4);
+  std::memset(p + 5, 0, pad);
+  std::memcpy(p + 5 + pad, view.buf, data);
+  return true;
+}
+
 bool encode_common(PyObject *buffer, PyObject *v) {
   if (v == Py_None) {
     *grow(buffer, 1) = static_cast<std::byte>(Tag::kNull);
@@ -479,7 +509,7 @@ bool encode_common(PyObject *buffer, PyObject *v) {
     append_text(buffer, Tag::kBytes, PyBytes_AS_STRING(v), size_t(PyBytes_GET_SIZE(v)));
     return true;
   }
-  return false;
+  return encode_vector(buffer, v);
 }
 
 }  // namespace

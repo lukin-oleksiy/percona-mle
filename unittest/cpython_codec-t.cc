@@ -262,6 +262,41 @@ assert w.b[0] == wire.T_TIMESTAMP and w.b[9] == wire.T_DATETIME, w.b.hex()
 )"));
 }
 
+TEST(CpythonCodec, VectorParams) {
+  // encode_values writes numpy float32 vectors and array('f') itself (N7, exp note 69 §7): the same
+  // bytes as Writer.param, padded to 16 from the message start at every offset; other dtypes,
+  // shapes and sizes go to the Python encoder (converted, or its error).
+  EXPECT_TRUE(py(R"(
+import array
+from mle_cpython import sql
+def python_bytes(prefix, v):
+    w = wire.Writer()
+    w.b += prefix
+    w.param(v)
+    return bytes(w.b)
+fallbacks = []
+def counted(v, offset):
+    fallbacks.append(v)
+    return sql._encode_one(v, offset)
+f32 = np.arange(5, dtype=np.float32) / 3
+for v, direct in ((f32, True), (array.array('f', [0.5, -1.0, 3.25]), True), (np.ones(768, dtype=np.float32), True),
+                  (np.arange(4, dtype=np.float64), False), (np.arange(8, dtype=np.float32)[::2], False),
+                  ([1, 2], False)):
+    for offset in range(17):
+        b = bytearray(offset)
+        del fallbacks[:]
+        assert _mlewire.encode_values(b, [v], counted) == 1
+        assert bytes(b) == python_bytes(bytes(offset), v), (v, offset)
+        assert (len(fallbacks) == 0) == direct, (v, fallbacks)
+for bad in (np.zeros(0, dtype=np.float32), np.zeros(16384, dtype=np.float32), np.ones((2, 2), dtype=np.float32)):
+    try:
+        _mlewire.encode_values(bytearray(), [bad], sql._encode_one)
+        raise AssertionError('no error for %r' % (bad.shape,))
+    except (wire.ConversionError, TypeError):
+        pass
+)"));
+}
+
 TEST(CpythonCodec, RowsAndColumns) {
   std::vector<Value> rows;
   for (int i = 0; i < 5; i++) {
