@@ -61,26 +61,26 @@ worker's own or the DBA's `cpython/site-packages` for CPython workers. A
 kind without numpy pre-warms Python without it, and the error log says so
 when the engine starts.
 
-Measured on main `3b5a8e2` (26 Nov 2026): a pool worker's first call of
+Measured on main `d1c48a2` (29 Nov 2026): a pool worker's first call of
 each kind, ms at the client including the connection (median of 7 new
 `mysql` processes), and what an idle pool worker takes (PSS, two pool
-workers). Later changes made GraalPy's first `import numpy` faster: about
-4 s now rather than 5 (the README's 29 Nov run: GraalPy with numpy from
-the pool, 3,814 ms); the table is to be measured again.
+workers).
 
 | `mle.pool_prewarm` | Idle pool worker | First JavaScript call | First Python call | Python with `import numpy` | First Java call |
 |---|---:|---:|---:|---:|---:|
-| `vectors` (default) | 183 MB | 174 | 1,996 | 5,032 | 56 |
-| `js,vectors` | 206 MB | **18** | 1,987 | 5,307 | 56 |
-| `python,vectors` | 539 MB | 139 | **96** | 3,927 | 59 |
-| `numpy,vectors` | 755 MB | 148 | **42** | **44** | 58 |
+| `vectors` (default) | 166 MB | 157 | 1,791 | 4,039 | 50 |
+| `js,vectors` | 185 MB | **16** | 1,740 | 3,774 | 47 |
+| `python,vectors` | 337 MB | 114 | **78** | 2,481 | 49 |
+| `numpy,vectors` | 394 MB | 123 | **36** | **41** | 54 |
 
-* `js` costs about 20 MB per JVM worker and about 150 ms of its start. It
-  saves about 155 ms on the first JavaScript call.
-* `python` costs about 355 MB per JVM worker and 1–5 s of its start. It
-  saves about 1.9 s on the first Python call.
-* `numpy` costs about 570 MB per JVM worker. Python's first `import numpy`
-  in a worker otherwise takes about 4 s.
+* `js` costs about 20 MB per JVM worker. It saves about 140 ms on the first
+  JavaScript call.
+* `python` costs about 170 MB per JVM worker and about 2 s of its start
+  (spent while it waits in the pool). It saves about 1.7 s on the first
+  Python call.
+* `numpy` costs about 230 MB per JVM worker and about 2.5 s more of its
+  start. Python's first `import numpy` in a worker otherwise takes about
+  2.5 s (Python pre-warmed) or 4 s (not).
 * `vectors` costs about 2 CPU-seconds per pool worker, spent while it
   waits, and no memory to speak of. The vector library's first call is then
   as fast as later ones: related items of 10,000 × `VECTOR(768)` take
@@ -91,7 +91,7 @@ the pool, 3,814 ms); the table is to be measured again.
   numpy takes about 11 MB more.
 
 These costs hold for every JVM worker, not only for the pool: with `python`,
-a Java-only workload pays 355 MB per worker for Python it never runs.
+a Java-only workload pays about 170 MB per worker for Python it never runs.
 
 ## Choosing
 
@@ -171,11 +171,14 @@ pools again.
 
 ## How the numbers were measured
 
-26 Nov 2026, release builds of main `3b5a8e2`, GraalVM CE 25.6.5.1, the
-laptop of the README's Performance section, CPU governor `performance`.
-`mle.worker_cache_size` was 0, so every call came from a fresh pool worker.
-Each value was set with `SET GLOBAL mle.pool_prewarm`; the pools refilled,
-and each call waited 10 s after the refill. The idle pool worker is the
-mean PSS of the two pooled JVM workers before any call. The figures for
+29 Nov 2026, release builds of main `d1c48a2`, GraalVM CE 25.6.5.1, the
+laptop of the README's Performance section, CPU governor `performance`, the
+machine otherwise idle. `mle.worker_cache_size` was 0, so every call came
+from a fresh pool worker; a JVM pool of 2, the other kinds' pools off. Each
+value was set at the server's start; the pool refilled before each call,
+which then waited 8 s more. The idle pool worker is the median PSS of the
+two pooled JVM workers before any call (set with `SET GLOBAL`, with the
+other kinds' pools running, the same within a few MB). The start costs are
+`mle_harness startup`'s (with the AOT cache). The figures for
 `vectors` are from exp note 35, and CPython's from the README's tables of
 that time. They vary by about ±5–10 % between runs on this machine.

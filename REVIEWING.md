@@ -78,6 +78,33 @@ A `CALL p(1)` of a `LANGUAGE PYTHON` procedure:
    (`Control.java`, CPython's `mailbox.cc`, V8's `TerminateExecution`); after a grace period the host ends the
    worker (§11).
 
+The same call as a sequence (JVM worker, one SQL statement from the routine, no failure or KILL):
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as mysqld
+  participant M as component_mle<br/>Session / SqlRunner
+  participant H as libmle_host<br/>mle::Worker
+  participant W as worker (JVM)<br/>Mailbox → Dispatcher → Polyglot
+  C->>S: CALL p(1)
+  S->>M: Services::execute → Session::execute
+  M->>H: Session::prepared_worker
+  H->>W: OPTIONS, PREPARE (if needed)
+  M->>H: Worker::call
+  H->>W: CALL (posted in the mailbox)
+  Note over W: the routine runs
+  W->>H: SQL
+  H->>M: Worker::serve_sql → CallHooks → SqlRunner
+  M->>S: mysql_stmt_* (the session's thread and transaction)
+  S-->>M: rows
+  H->>W: SQL_RESULT (rows in batches)
+  W->>H: RESULT
+  H-->>M: Worker::call returns
+  M->>S: Routine::store_results, console (Session::keep_console)
+  S-->>C: OK
+```
+
 ## 4. Areas
 
 Suggested order. Each area can be reviewed on its own once §1–§3 above are read.

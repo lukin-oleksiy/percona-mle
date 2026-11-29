@@ -288,6 +288,39 @@ most 2^30 (1 GiB). The
 host uses the arena size it configured, never the value in the region.
 Line 0 exists for the worker; the host does not read it.
 
+Informative: the layout of the region, from the table above and §5.1.
+Blue fields are written by the host, green ones by the worker, grey ones
+by the launcher or by nobody; the arena by the side whose turn it is.
+
+```mermaid
+flowchart TB
+  subgraph HDR["header, 4096 bytes"]
+    direction TB
+    L0["<b>0</b> line 0, 64 bytes<br/>launcher, once<br/>magic 0, version 4,<br/>region_size 8,<br/>arena_size 16"]
+    HL["<b>64</b> host line, 64 bytes<br/>to_w, header, inline body"]
+    WL["<b>128</b> worker line, 64 bytes<br/>to_h, header, inline body"]
+    WS["<b>192</b> w_sleep, 4 bytes"]
+    HS["<b>256</b> h_sleep, 4 bytes"]
+    R5["<b>320</b> reserved, 64 bytes"]
+    ST["<b>384</b> stats, 32 bytes, §3.1<br/>heap_used, heap_max,<br/>gc_count, state"]
+    RS["<b>448</b> reserved, 3648 bytes"]
+    L0 ~~~ HL ~~~ WL ~~~ WS ~~~ HS ~~~ R5 ~~~ ST ~~~ RS
+  end
+  AR["<b>4096</b> arena<br/>arena_size bytes<br/>written by the side<br/>whose turn it is"]
+  RS ~~~ AR
+  LN["inside a line, §5.1<br/>word 0, op 4, status 5,<br/>flags 6, depth 7, len 8,<br/>total_len 12, call_seq 16,<br/>inline body 24 to 63"]
+  HL -.- LN
+  WL -.- LN
+  classDef host fill:#dbeafe,stroke:#1d4ed8,color:#000
+  classDef worker fill:#dcfce7,stroke:#15803d,color:#000
+  classDef fixed fill:#f3f4f6,stroke:#6b7280,color:#000
+  classDef arena fill:#fef3c7,stroke:#b45309,color:#000
+  class HL,HS host
+  class WL,WS,ST worker
+  class L0,R5,RS,LN fixed
+  class AR arena
+```
+
 ### 3.1 Worker statistics
 
 | Offset in `stats` | Size | Field |
@@ -411,6 +444,40 @@ The host's sleeps MUST be bounded (it must notice kills, §11.1,
 deadlines, §11.2, and the worker's death, §11.4). The host MUST NOT depend on being woken: a
 hostile worker may never wake it. The worker's sleeps MAY be unbounded: it
 learns that the host is gone from the control socket (§6).
+
+Informative: one turn each way. The worker is still polling when the host
+posts, so no wake-up is needed; the host has gone to sleep when the worker
+posts, so the worker wakes it. The shaded pairs are the sequentially
+consistent ones of §4.2.
+
+```mermaid
+sequenceDiagram
+  participant H as Host
+  participant R as Region
+  participant W as Worker
+  Note over W: WAIT: polls to_w with acquire loads
+  H->>R: body (inline or arena), then header in the host line
+  rect rgb(255, 243, 205)
+  H->>R: store to_w = W + 1 (seq_cst): the post
+  H->>R: load w_sleep (seq_cst): 0, so no FUTEX_WAKE
+  end
+  W->>R: load to_w (acquire): differs from seen
+  Note over H,W: turn passed: host WAIT, worker HOLD
+  Note over H: polls to_h, then sleeps
+  rect rgb(255, 243, 205)
+  H->>R: store h_sleep = 1 (seq_cst)
+  H->>R: load to_h (seq_cst): equals seen
+  end
+  H->>H: FUTEX_WAIT on to_h, expected seen
+  W->>R: body, then header in the worker line
+  rect rgb(255, 243, 205)
+  W->>R: store to_h = H + 1 (seq_cst): the post
+  W->>R: load h_sleep (seq_cst): 1
+  end
+  W-)H: FUTEX_WAKE on to_h, one waiter
+  H->>R: store h_sleep = 0, load to_h (acquire): differs from seen
+  Note over H,W: turn passed: host HOLD, worker WAIT
+```
 
 ## 5. Messages, chunks and CONTINUE
 
@@ -1280,7 +1347,9 @@ An id is in one of four states:
 
 An id opened by PREPARE is a **prepared** statement and its *home* is
 IDLE; an id opened by EXECUTE is a **direct** statement and its home is
-CLOSED.
+CLOSED. Home is the state of an open id at rest; an id that is CLOSED (by
+CLOSE, or because it was never opened) has no home: it is a new id for
+the next PREPARE or EXECUTE.
 
 Each action is allowed in some states and has a fixed set of replies:
 
@@ -1311,11 +1380,11 @@ The next state follows from the action and the reply:
 
 | Reply to an allowed action | Next state |
 |---|---|
-| ERROR, for whatever reason (the server, a limit, an interrupt) | home; for PREPARE: CLOSED |
+| ERROR, for whatever reason (the server, a limit, an interrupt) | home; for PREPARE: CLOSED (unchanged: PREPARE is sent for a CLOSED id) |
 | OK to PREPARE | IDLE |
 | OK with `more_results` = 0; ROWS with `more` = 0 and `more_results` = 0; END | home |
-| OK with `more_results` = 1; ROWS with `more` = 0 and `more_results` = 1 | NEXT |
-| ROWS with `more` = 1 | ROWS |
+| OK with `more_results` = 1; ROWS with `more` = 0 and `more_results` = 1 (the last batch of a set that has another after it) | NEXT |
+| ROWS with `more` = 1 (more batches of this set to come) | ROWS |
 
 For NEXT_RESULT in IDLE or CLOSED there is nothing to move to, and the reply is END, so a loop "while there
 is a next result" needs no special case: in these two states the only
@@ -1329,6 +1398,36 @@ is answered ERROR, by rule 2 or 3 as it applies.
 Rule 3 covers errors in the action's own arguments too (a wrong number of
 values, a wrong `row_width`): they discard the current results and send
 the id home, like any ERROR to an allowed action.
+
+Informative: the states of one id, from the rules above. The diamond the
+actions lead to is the reply; the one the reply leads to on
+`more_results` = 0, END or ERROR is the id's home. EXECUTE_\* stands for
+EXECUTE_PREPARED and EXECUTE_MANY. Not drawn are the replies that leave
+the state as it is: ERROR to an action not allowed or to PREPARE, and
+END to NEXT_RESULT in IDLE or CLOSED.
+
+```mermaid
+stateDiagram-v2
+  state reply <<choice>>
+  state home <<choice>>
+  [*] --> CLOSED
+  CLOSED --> IDLE : PREPARE OK
+  CLOSED --> reply : EXECUTE
+  state "open" as OPEN {
+    IDLE
+    ROWS
+    NEXT
+  }
+  OPEN --> CLOSED : CLOSE
+  IDLE --> reply : EXECUTE_*
+  ROWS --> reply : FETCH<br/>NEXT_RESULT<br/>EXECUTE_*
+  NEXT --> reply : NEXT_RESULT<br/>EXECUTE_*
+  reply --> ROWS : ROWS more=1
+  reply --> NEXT : OK or ROWS more=0<br/>with more_results=1
+  reply --> home : OK or ROWS more=0<br/>with more_results=0<br/>END, ERROR
+  home --> IDLE : prepared
+  home --> CLOSED : direct
+```
 
 ### 10.2 The SQL message
 
@@ -1652,7 +1751,7 @@ serve* a top-level request when it has received it completely.
 
 | Event | Action |
 |---|---|
-| begin to serve interruptible top-level request *s* | `last` = *s*, `running` = *s*; if `pending` = *s*: deliver the interrupt now. `pending` = none |
+| begin to serve interruptible top-level request *s* | `running` = *s*, `last` = *s*; if `pending` = *s*: deliver the interrupt now. `pending` = none |
 | begin to serve any other top-level request *s* | `last` = *s*; `pending` = none |
 | INTERRUPT(*q*) | if *q* = `running`: deliver the interrupt (once per request); else if *q* > `last`: `pending` = *q*; else ignore |
 | the top-level request ends: the worker has fixed the status of its RESULT | `running` = none; an interrupt delivered but not yet acted on by the runtime is cancelled |
@@ -1687,6 +1786,67 @@ depth. The requirements:
 
 DROP, RESET and OPTIONS are not interruptible; they have a deadline
 (§11.2). An INTERRUPT for them cannot occur.
+
+Informative: a worker without a lock gets these outcomes from atomic
+variables when the thread that serves requests stores `running` before
+`last` (and then loads `pending`), and the control thread loads `last`
+before `running` (and, when it records `pending`, loads `running` again),
+all sequentially consistent: a control thread that finds `last` = *s*
+then finds `running` = *s* unless request *s* has ended. In the other
+order an INTERRUPT that arrives while its request begins can be taken for
+one of a request already over and dropped; the worker then runs on until
+the host ends it (§11.1 step 3). The second diagram below shows the safe order.
+
+Informative: the interrupt of one interruptible top-level request *s*, as
+the worker sees it, from the table above. A later INTERRUPT(*s*) changes
+nothing in "delivered" and "ended".
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "not begun<br/>s > last" as NB
+  state "pending<br/>pending = s" as P
+  state "running<br/>running = s" as RUN
+  state "delivered<br/>once per request" as D
+  state "ended<br/>running = none" as E
+  [*] --> NB
+  NB --> P : INTERRUPT(s)
+  NB --> RUN : begin s
+  P --> D : begin s finds pending = s
+  RUN --> D : INTERRUPT(s)
+  RUN --> E : end of request
+  D --> E : end of request, an interrupt not acted on is cancelled
+  E --> [*]
+```
+
+Informative: how a worker without a lock keeps these outcomes when
+INTERRUPT(*s*) arrives on the control thread while the serving thread
+begins *s*. The serving thread stores `running` before `last`; the control
+thread loads `last` before `running`; one compare-exchange marks the
+delivery.
+
+```mermaid
+sequenceDiagram
+  participant S as Serving thread
+  participant V as running, last, pending
+  participant C as Control thread
+  Note over S,C: begin of request s and INTERRUPT(s) at the same time
+  S->>V: store running = s
+  S->>V: store last = s
+  S->>V: load pending: if s, deliver
+  C->>V: load last
+  C->>V: load running
+  alt running = s
+    C->>V: deliver
+  else running not s, s > last
+    C->>V: store pending = s
+    C->>V: load running again: if s, deliver
+    Note over S,C: S stores running, then loads pending.<br/>C stores pending, then loads running.<br/>Both pairs seq_cst: at least one side delivers.
+  else running not s, s not > last
+    Note over C: request s is over: ignore
+  end
+  Note over S,C: running is stored before last and loaded after it, so a control thread<br/>that finds last = s also finds running = s unless request s has ended.<br/>One compare-exchange sets delivered: one delivery.
+```
 
 ### 11.2 Deadlines
 
@@ -1991,7 +2151,7 @@ sequenceDiagram
   W->>H: RESULT INTERRUPTED (depth 1)
   Note over H: the server ends the running statement (clock stopped)
   H->>W: SQL_RESULT ERROR (depth 0)
-  Note over W: outer code may catch the error; the worker stops it anyway
+  Note over W: outer code may catch the error, but the worker stops it anyway
   W->>H: RESULT INTERRUPTED (seq 4, depth 0)
 ```
 
