@@ -823,13 +823,9 @@ void sql_close(Request &q, uint64_t id) {
 
     What does not need the host is answered here: an id that is CLOSED (CLOSE: OK; NEXT_RESULT:
     END; others: an ERROR), FETCH without rows to fetch. The handle of another request fails. */
-Ref py_sql(PyObject *args) {
+Ref sql_message(unsigned action_code, unsigned long long scope, unsigned long long handle, PyObject *message,
+                unsigned count, unsigned flags, unsigned width) {
   using State = common::StatementState;
-  unsigned action_code, count, flags, width;
-  unsigned long long scope, handle;
-  PyObject *message;
-  if (!PyArg_ParseTuple(args, "IKKOIII", &action_code, &scope, &handle, &message, &count, &flags, &width))
-    throw PyErrorSet{};
   if (host_unavailable("SQL is available")) throw PyErrorSet{};
   Request &q = *g_request;
   if (action_code > w::kMaxSqlAction) {
@@ -939,6 +935,49 @@ Ref py_sql(PyObject *args) {
   return reply;
 }
 
+Ref py_sql(PyObject *args) {
+  unsigned action_code, count, flags, width;
+  unsigned long long scope, handle;
+  PyObject *message;
+  if (!PyArg_ParseTuple(args, "IKKOIII", &action_code, &scope, &handle, &message, &count, &flags, &width))
+    throw PyErrorSet{};
+  return sql_message(action_code, scope, handle, message, count, flags, width);
+}
+
+/** sql_text(text, values, fallback, flags) -> as sql(): an EXECUTE of text (UTF-8 bytes) with values
+    (a list or tuple, or None), its message made here (N2, exp note 69 §7: a small statement's
+    message took a tenth of its time in Python). Values by encode_values (fallback: wire's
+    _encode_one for the types it does not take); at most kMaxValues of them. */
+Ref py_sql_text(PyObject *args) {
+  PyObject *text, *values, *fallback;
+  unsigned flags;
+  if (!PyArg_ParseTuple(args, "O!OOI", &PyBytes_Type, &text, &values, &fallback, &flags)) throw PyErrorSet{};
+  const Py_ssize_t text_len = PyBytes_GET_SIZE(text);
+  if (size_t(text_len) > w::kMaxWorkerMessage) return Ref::borrow(Py_None);
+  // The action and the id (9 bytes), the text with its length, the value count (4 bytes).
+  Ref message = Ref::steal(PyByteArray_FromStringAndSize(nullptr, 9 + 4 + text_len + 4));
+  if (!message) throw PyErrorSet{};
+  auto *b = reinterpret_cast<std::byte *>(PyByteArray_AS_STRING(message.get()));
+  std::memset(b, 0, 9);
+  const auto len = static_cast<uint32_t>(text_len);
+  std::memcpy(b + 9, &len, 4);
+  std::memcpy(b + 13, PyBytes_AS_STRING(text), size_t(text_len));
+  std::memset(b + 13 + text_len, 0, 4);
+  Py_ssize_t count = 0;
+  if (values != Py_None) {
+    if (!PyList_Check(values) && !PyTuple_Check(values)) {
+      PyErr_SetString(PyExc_TypeError, "sql_text: the values must be a list or a tuple");
+      throw PyErrorSet{};
+    }
+    if (PySequence_Fast_GET_SIZE(values) > Py_ssize_t{w::kMaxValues}) {
+      PyErr_SetString(PyExc_ValueError, "sql_text: too many values");
+      throw PyErrorSet{};
+    }
+    count = encode_values(message.get(), values, fallback);
+  }
+  return sql_message(unsigned(w::SqlAction::kExecute), 0, 0, message.get(), unsigned(count), flags, 0);
+}
+
 /** library(schema, name, known_version) -> (status, language, body, version, message), or None
     if the worker cannot hold the answer (§5.3): one LIBRARY message and its LIBRARY_RESULT
     (§9.10). schema and name are names: they are checked, never repaired (§7.1). */
@@ -1008,6 +1047,7 @@ PyMethodDef kMethods[] = {
     {"request", boundary<py_request>, METH_NOARGS, "the request being served, or None"},
     {"epoch", boundary<py_epoch>, METH_VARARGS, "epoch(library_epoch): of the PREPARE being served"},
     {"sql", boundary<py_sql>, METH_VARARGS, "sql(action, scope, id, message, count, flags, width) -> reply"},
+    {"sql_text", boundary<py_sql_text>, METH_VARARGS, "sql_text(text, values, fallback, flags) -> reply"},
     {"library", boundary<py_library>, METH_VARARGS, "library(schema, name, known_version) -> answer"},
     {"encode_values", boundary<py_encode_values>, METH_VARARGS, "encode_values(buffer, values, fallback) -> count"},
     {"setup", boundary<py_setup>, METH_VARARGS,

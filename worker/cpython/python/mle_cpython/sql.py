@@ -41,6 +41,7 @@ from .wire import Reader, Writer
 _decode_rows = _mlewire.decode_rows
 _encode_values = _mlewire.encode_values
 _sql = _mlewire.sql
+_sql_text = _mlewire.sql_text
 _decode_columns = _mlewire.decode_columns
 
 EXECUTE, PREPARE, EXECUTE_PREPARED, FETCH, NEXT_RESULT, CLOSE, EXECUTE_MANY = range(7)
@@ -347,16 +348,19 @@ class _Msg:
     __slots__ = ('w', 'at', 'n')
 
     def __init__(self, text=''):
-        w = Writer()
-        w.b += bytes(9)  # action, statement id
         try:
             e = str.encode(text, 'utf-8')  # not text.encode: a str subclass may define its own
         except UnicodeEncodeError:
             # The text is code: it is never repaired (§7.1).
             raise TypeError('the SQL statement is not well-formed Unicode (an unpaired surrogate)') from None
-        w.raw(e)
-        self.at = len(w.b)
-        w.b += bytes(4)  # the value count
+        # action, statement id (9 bytes), the text with its length, room for the value count.
+        b = bytearray(9)
+        b += wire.P_U32(len(e))
+        b += e
+        self.at = len(b)
+        b += b'\0\0\0\0'
+        w = Writer()
+        w.b = b
         self.w = w
         self.n = 0
 
@@ -633,6 +637,8 @@ _COLUMN_MODE = {wire.T_VECTOR: wire.MODE_VECTOR, wire.T_I64: wire.MODE_INT64, wi
                 wire.T_F64: wire.MODE_FLOAT64, wire.T_F32: wire.MODE_FLOAT64}
 
 _REPLACED = 'the result was replaced by a new execution of its prepared statement'
+# A last batch of at most this many rows is decoded when it arrives (SqlResult._set_raw).
+_EAGER_ROWS = 16
 
 
 @_aliases
@@ -676,6 +682,15 @@ class SqlResult:
     def _set_raw(self, reply):
         raw = reply.raw
         if raw is not None:
+            if not reply.more and reply.nrows <= _EAGER_ROWS:
+                # A small last batch is decoded now: cheaper than tracking it in the arena until it
+                # is read (N2, exp note 69 §7). The rows are copies; the arena may be written over.
+                body, pos, nrows = raw
+                rows, _ = _decode_rows_as(self._number, body, pos, nrows, len(self._columns), self._type())
+                at = self._at
+                self._rows = self._rows[at:] + rows if at < len(self._rows) else rows
+                self._at = 0
+                return
             self._raw = raw
             self._api._raw_results.add(self)
         elif self._raw is not None:
@@ -1496,6 +1511,13 @@ class Session:
     def run_sql(self, *a):
         """run_sql(query[, parameters][, options]): runs a statement, with parameters as a one-shot
         prepared statement. None with pass_result_to_client (the results went to the client)."""
+        # The common forms first: run_sql(text) and run_sql(text, [values]), no options (N2, exp
+        # note 69 §7: the general argument handling below was a fifth of a small statement).
+        n = len(a)
+        if 0 < n <= 2 and type(a[0]) is str:
+            second = a[1] if n == 2 else None
+            if second is None or type(second) is list or type(second) is tuple:
+                return self._run(a[0], second, self._effective(None))
         query = _str(a, 0)
         second = _arg(a, 1)
         params = second is not None and _is_array(second)
@@ -1505,7 +1527,11 @@ class Session:
 
     def _run(self, sql, params, o):
         api = self._api
-        reply = api._send(EXECUTE, 0, 0, _msg(sql, params), TO_CLIENT if o.to_client else 0)
+        flags = TO_CLIENT if o.to_client else 0
+        if params is None or len(params) <= MAX_VALUES:
+            reply = api._send_text(sql, params, flags)
+        else:
+            reply = api._send(EXECUTE, 0, 0, _msg(sql, params), flags)  # its error: too many values
         return None if o.to_client else SqlResult(api, True, o, reply)
 
     def _exec(self, sql, params=None):
@@ -1750,6 +1776,28 @@ class Api:
         if self._raw_results:
             for r in list(self._raw_results):
                 r._materialize()
+
+    def _send_text(self, text, params, flags):
+        """An EXECUTE of text with params (a list or tuple of at most MAX_VALUES, or None), its
+        message made in C++ (_mlewire.sql_text; N2, exp note 69 §7): as _send(EXECUTE, ...)."""
+        try:
+            e = str.encode(text, 'utf-8')  # not text.encode: a str subclass may define its own
+        except UnicodeEncodeError:
+            # The text is code: it is never repaired (§7.1).
+            raise TypeError('the SQL statement is not well-formed Unicode (an unpaired surrogate)') from None
+        _mlewire.mark()  # the C++ call loop leaves the end of this call to Python
+        self.flush_raw()  # rows still in the arena are read before it is written over
+        try:
+            t = _sql_text(e, params if params else None, _encode_one, flags)
+        except (TypeError, wire.ConversionError) as x:
+            y = _param_error(params, x) if params else None
+            if y is not None:
+                raise y from None
+            raise
+        if t is None:
+            raise _sql_error(1153, 'HY000', 'the SQL statement with its parameters is larger than MLE allows '
+                             '(%d MiB)' % (wire.MAX_WORKER_MESSAGE >> 20))
+        return _reply(t)
 
     def _send(self, action, scope, sid, msg=None, flags=0, width=0):
         """One SQL message and its reply (§10; _mlewire.sql): a Reply, or the SqlError of an ERROR.
