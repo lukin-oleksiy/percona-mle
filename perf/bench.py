@@ -457,7 +457,7 @@ class Bench:
         return {
             'cpu': first('/proc/cpuinfo', 'model name'), 'cpus': os.cpu_count(),
             'memory_gib': round(int(first('/proc/meminfo', 'MemTotal').split()[0]) / 1048576, 1),
-            'kernel': platform.release(), 'os': osname, 'governor': mle_perf.governor(),
+            'kernel': platform.release(), 'os': osname, 'governor': mle_perf.governor(), 'thp': mle_perf.thp(),
             'server_build': self.a.server, 'server_commit': mle_perf.source_commit(self.a.server),
             'server_args': self.a.server_arg,
             'server_build_type': mle_perf.cmake_cache(self.a.server, 'CMAKE_BUILD_TYPE'),

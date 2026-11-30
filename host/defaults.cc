@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cstdio>
 #include <cstdlib>
 
 namespace mle {
@@ -79,6 +80,47 @@ Layout Layout::installed(const std::string &dir, const std::string &java_home) {
   }
   l.java_home = resolve(java_home);
   return l;
+}
+
+std::string thp_selected(std::string_view text) {
+  const size_t open = text.find('['), close = text.find(']');
+  if (open == std::string_view::npos || close == std::string_view::npos || close < open) return "";
+  return std::string(text.substr(open + 1, close - open - 1));
+}
+
+bool numpy_huge_pages_safe(std::string_view enabled, std::string_view defrag, std::string *why) {
+  const std::string e = thp_selected(enabled), d = thp_selected(defrag);
+  if (e.empty() || d.empty()) {
+    *why = "the host's THP settings cannot be read";
+    return false;
+  }
+  if (e == "never") {
+    *why = "THP is disabled (enabled = never): numpy gets no huge pages anyway";
+    return false;
+  }
+  if (d == "defer" || d == "never") {
+    *why = "THP defrag = " + d + ": a page fault never waits for memory compaction";
+    return true;
+  }
+  *why = "THP defrag = " + d +
+         ": a page fault in a huge-page region may wait for memory compaction (set it to defer, or "
+         "mle.numpy_huge_pages = ON)";
+  return false;
+}
+
+bool host_numpy_huge_pages_safe(std::string *why) {
+  const auto read = [](const char *path) {
+    std::string text;
+    if (FILE *f = fopen(path, "r"); f != nullptr) {
+      char buffer[256];
+      const size_t n = fread(buffer, 1, sizeof buffer, f);
+      text.assign(buffer, n);
+      fclose(f);
+    }
+    return text;
+  };
+  return numpy_huge_pages_safe(read("/sys/kernel/mm/transparent_hugepage/enabled"),
+                               read("/sys/kernel/mm/transparent_hugepage/defrag"), why);
 }
 
 ClassConfig jvm_worker_class(const Layout &layout, const JvmClassOptions &o) {
@@ -146,15 +188,16 @@ ClassConfig jvm_worker_class(const Layout &layout, const JvmClassOptions &o) {
   c.args.insert(c.args.end(), o.extra_jvm_options.begin(),
                 o.extra_jvm_options.end());
 
-  // NUMPY_MADVISE_HUGEPAGE (mle.numpy_huge_pages, OFF by default): numpy asks
+  // NUMPY_MADVISE_HUGEPAGE (mle.numpy_huge_pages; AUTO: on where safe): numpy asks
   // for transparent huge pages on large arrays, and with THP defrag "madvise"
   // (the usual default) each fault in such an array waits for the kernel to
   // compact memory into 2 MB blocks. Workers give every large array fresh
   // pages (mle.malloc_mmap_threshold), so on a host with fragmented memory the
   // compaction stalled them on every array, mostly in vain: memory pressure of
   // 30-70 % with RAM free (which made systemd-oomd kill processes), P4 p99 at
-  // 8 clients 113-239 ms instead of 52-58. Without huge pages numpy work per
-  // call is 20-40 % slower at low concurrency (exp note 77).
+  // 8 clients 113-239 ms instead of 52-58. Without huge pages numpy work is
+  // about a third slower (e2e bulk Python p50 31-34 ms instead of 21, exp
+  // note 77).
   c.env = {"OPENBLAS_NUM_THREADS=" + std::to_string(o.blas_threads),
            "OMP_NUM_THREADS=" + std::to_string(o.blas_threads),
            std::string("NUMPY_MADVISE_HUGEPAGE=") + (o.numpy_huge_pages ? "1" : "0")};

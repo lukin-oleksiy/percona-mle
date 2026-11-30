@@ -969,3 +969,20 @@ TEST(MleLauncher, NumpyFoundWhereWorkersImportIt) {
   EXPECT_TRUE(mle::cpython_has_numpy(d));
   ASSERT_EQ(system(("rm -rf '" + root + "'").c_str()), 0);
 }
+
+TEST(MleDefaults, NumpyHugePagesWhereNoFaultWaits) {
+  // mle.numpy_huge_pages = AUTO (exp note 77): on only where a page fault never waits for memory
+  // compaction; THP disabled gives numpy no huge pages anyway.
+  std::string why;
+  EXPECT_EQ(mle::thp_selected("always defer defer+madvise [madvise] never"), "madvise");
+  EXPECT_EQ(mle::thp_selected("always madvise never"), "");
+  EXPECT_TRUE(mle::numpy_huge_pages_safe("always [madvise] never", "always [defer] defer+madvise madvise never", &why));
+  EXPECT_TRUE(mle::numpy_huge_pages_safe("[always] madvise never", "always defer defer+madvise madvise [never]", &why));
+  EXPECT_FALSE(mle::numpy_huge_pages_safe("always [madvise] never", "always defer defer+madvise [madvise] never", &why));
+  EXPECT_NE(why.find("defrag = madvise"), std::string::npos) << why;
+  EXPECT_FALSE(mle::numpy_huge_pages_safe("always [madvise] never", "always defer [defer+madvise] madvise never", &why));
+  EXPECT_FALSE(mle::numpy_huge_pages_safe("[always] madvise never", "[always] defer defer+madvise madvise never", &why));
+  EXPECT_FALSE(mle::numpy_huge_pages_safe("always madvise [never]", "always [defer] defer+madvise madvise never", &why));
+  EXPECT_NE(why.find("disabled"), std::string::npos) << why;
+  EXPECT_FALSE(mle::numpy_huge_pages_safe("", "", &why));
+}

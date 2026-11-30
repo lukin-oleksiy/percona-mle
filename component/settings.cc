@@ -68,7 +68,8 @@ constexpr const char kAllLanguageNames[] = "JAVASCRIPT,PYTHON,JAVA,JS,CPYTHON";
 ulonglong g_memory_max = 0;
 ulonglong g_heap_max = 0;
 ulonglong g_malloc_mmap_threshold = 0;
-bool g_numpy_huge_pages = false;
+/** mle.numpy_huge_pages: OFF, ON or AUTO (2, the default). */
+ulong g_numpy_huge_pages = 2;
 uint g_pool_size = 0;
 ulonglong g_cpython_memory_max = 0;
 uint g_cpython_pool_size = 0;
@@ -172,34 +173,30 @@ int check_shaping(MYSQL_THD thd, SYS_VAR *, void *save,
   return 0;
 }
 
-/** As check_shaping, for an ON/OFF setting: ON, OFF, TRUE, FALSE, 1 or 0
-    (a custom check replaces the server's own for booleans). */
-template <const char *Name>
-int check_shaping_bool(MYSQL_THD thd, SYS_VAR *, void *save,
+/** As check_shaping, for an enumeration: one of its names in any letter
+    case, or its index (a custom check replaces the server's own). */
+template <const char *Name, const TYPE_LIB *Values>
+int check_shaping_enum(MYSQL_THD thd, SYS_VAR *, void *save,
                        struct st_mysql_value *value) {
-  bool on = false;
+  long long index = -1;
   if (value->value_type(value) == MYSQL_VALUE_TYPE_STRING) {
-    char buffer[16];
+    char buffer[32];
     int length = sizeof(buffer);
     const char *s = value->val_str(value, buffer, &length);
     if (s == nullptr) return 1;
-    std::string word(s, static_cast<size_t>(length));
-    for (char &c : word) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    if (word == "on" || word == "true" || word == "1")
-      on = true;
-    else if (word != "off" && word != "false" && word != "0")
-      return 1;
-  } else {
-    long long v = 0;
-    if (value->val_int(value, &v) != 0 || (v != 0 && v != 1)) return 1;
-    on = v == 1;
+    const std::string word(s, static_cast<size_t>(length));
+    for (unsigned i = 0; i < Values->count; i++)
+      if (strcasecmp(word.c_str(), Values->type_names[i]) == 0) index = i;
+  } else if (value->val_int(value, &index) != 0) {
+    return 1;
   }
+  if (index < 0 || index >= static_cast<long long>(Values->count)) return 1;
   if (workers_held(thd)) {
     my_error(ER_LANGUAGE_COMPONENT_SET_SYSTEM_VARIABLE, MYF(0),
              (std::string("mle.") + Name).c_str());
     return 1;
   }
-  *static_cast<bool *>(save) = on;
+  *static_cast<ulong *>(save) = static_cast<ulong>(index);
   return 0;
 }
 
@@ -353,6 +350,8 @@ Registered g_registered[] = {
 /** mle.console (session): OFF, or WARNINGS (exp note 39). */
 const char *g_console_values[] = {"OFF", "WARNINGS", nullptr};
 TYPE_LIB g_console_typelib = {2, "mle_console", g_console_values, nullptr};
+const char *g_numpy_huge_pages_values[] = {"OFF", "ON", "AUTO", nullptr};
+TYPE_LIB g_numpy_huge_pages_typelib = {3, "mle_numpy_huge_pages", g_numpy_huge_pages_values, nullptr};
 ulong g_console = 0;
 
 void mark(const char *name) {
@@ -447,25 +446,27 @@ bool register_settings() {
           &malloc_mmap_threshold, &g_malloc_mmap_threshold))
     return true;
 
-  // Exp note 77: numpy asks for transparent huge pages on large arrays. With
-  // THP defrag "madvise" (the usual default) a fault in such an array waits
-  // for the kernel to compact memory; workers give every large array fresh
-  // pages (above), so on a host with fragmented memory that stalled them on
-  // every array (memory pressure 30-70 % with RAM free; P4 p99 at 8 clients
-  // 113-239 ms instead of 52-58). With huge pages and THP defrag "defer" or
-  // "never" numpy is fastest (a fault per 2 MB, not per 4 KB: numpy work per
-  // call 20-40 % faster at low concurrency).
-  {  // a scope of its own: BOOL_CHECK_ARG defines a type
-    BOOL_CHECK_ARG(bool) numpy_huge_pages;
-    numpy_huge_pages.def_val = false;
-    if (reg("numpy_huge_pages", PLUGIN_VAR_BOOL,
+  // Exp note 77: numpy asks for transparent huge pages on large arrays: a
+  // fault per 2 MB, not per 4 KB, makes numpy work about a third faster. With
+  // THP defrag "madvise" (the usual default) such a fault may wait for the
+  // kernel to compact memory; workers give every large array fresh pages
+  // (above), so on a host with fragmented memory that stalled them on every
+  // array (memory pressure 30-70 % with RAM free; P4 p99 at 8 clients
+  // 113-239 ms instead of 52-58). AUTO: on where no fault waits (defrag
+  // "defer" or "never"), resolved when the engine starts.
+  {  // a scope of its own: ENUM_CHECK_ARG defines a type
+    ENUM_CHECK_ARG(enum) numpy_huge_pages;
+    numpy_huge_pages.def_val = 2;
+    numpy_huge_pages.typelib = &g_numpy_huge_pages_typelib;
+    if (reg("numpy_huge_pages", PLUGIN_VAR_ENUM,
             "Whether numpy in MLE workers asks for transparent huge pages "
-            "for its large arrays (NUMPY_MADVISE_HUGEPAGE). ON is faster, "
-            "but only for hosts whose THP defrag is defer or never: with "
-            "madvise the kernel stalls workers to compact memory. Can be "
-            "changed while no session holds a worker; restarts the engine.",
-            check_shaping_bool<kNumpyHugePages>,
-            update_shaping<bool, kNumpyHugePages>, &numpy_huge_pages,
+            "for its large arrays (NUMPY_MADVISE_HUGEPAGE): OFF, ON, or AUTO "
+            "(on when the host's THP defrag is defer or never, where the "
+            "kernel never stalls a page fault to compact memory; the error "
+            "log says which). Can be changed while no session holds a "
+            "worker; restarts the engine.",
+            check_shaping_enum<kNumpyHugePages, &g_numpy_huge_pages_typelib>,
+            update_shaping<ulong, kNumpyHugePages>, &numpy_huge_pages,
             &g_numpy_huge_pages))
       return true;
   }
@@ -838,7 +839,7 @@ Settings current_settings() {
   s.memory_max = g_memory_max;
   s.heap_max = g_heap_max;
   s.malloc_mmap_threshold = g_malloc_mmap_threshold;
-  s.numpy_huge_pages = g_numpy_huge_pages;
+  s.numpy_huge_pages = static_cast<uint32_t>(g_numpy_huge_pages);
   s.pool_size = g_pool_size;
   s.cpython_memory_max = g_cpython_memory_max;
   s.cpython_pool_size = g_cpython_pool_size;

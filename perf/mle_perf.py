@@ -42,6 +42,18 @@ def governor():
         return 'unknown'
 
 
+def thp():
+    """The host's transparent huge page settings: with mle.numpy_huge_pages = AUTO they decide numpy's huge pages."""
+    out = {}
+    for name in ('enabled', 'defrag'):
+        try:
+            text = open('/sys/kernel/mm/transparent_hugepage/' + name).read()
+            out[name] = text[text.index('[') + 1:text.index(']')]
+        except (OSError, ValueError):
+            out[name] = 'unknown'
+    return out
+
+
 def wait_quiet(limit=1.5, enabled=True):
     """Waits (when enabled) for a 1-minute load average below the limit; returns the load."""
     while enabled and load() >= limit:

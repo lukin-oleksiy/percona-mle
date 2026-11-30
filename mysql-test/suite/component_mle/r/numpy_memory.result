@@ -36,11 +36,11 @@ SELECT js_jmx() AS javascript;
 javascript
 TypeError
 # 3. mle.malloc_mmap_threshold reaches the workers (GLIBC_TUNABLES);
-# 0 leaves glibc's adaptive default; at most 32 MiB. numpy asks for no
-# transparent huge pages (NUMPY_MADVISE_HUGEPAGE=0, exp note 77): with
-# fresh pages for every large array, waiting for the kernel to compact
-# memory stalled the workers on hosts with fragmented memory;
-# mle.numpy_huge_pages = ON asks for them again.
+# 0 leaves glibc's adaptive default; at most 32 MiB. numpy's transparent
+# huge pages (NUMPY_MADVISE_HUGEPAGE, exp note 77): OFF, ON, or AUTO, on
+# only where the host's THP defrag is defer or never (with madvise a page
+# fault may wait for memory compaction, which stalled the workers).
+SET GLOBAL mle.numpy_huge_pages = OFF;
 SELECT worker_tunables();
 worker_tunables()
 glibc.malloc.mmap_threshold=4194304
@@ -56,7 +56,7 @@ unset
 SET GLOBAL mle.malloc_mmap_threshold = DEFAULT;
 SELECT @@mle.numpy_huge_pages;
 @@mle.numpy_huge_pages
-0
+OFF
 SET GLOBAL mle.numpy_huge_pages = 'maybe';
 ERROR 42000: Variable 'mle.numpy_huge_pages' can't be set to the value of 'maybe'
 SET GLOBAL mle.numpy_huge_pages = ON;
@@ -66,7 +66,9 @@ numpy huge pages: on
 SET GLOBAL mle.numpy_huge_pages = DEFAULT;
 SELECT @@mle.numpy_huge_pages;
 @@mle.numpy_huge_pages
-0
+AUTO
+auto_as_the_host_allows
+1
 DROP FUNCTION py_churn;
 DROP FUNCTION worker_tunables;
 DROP FUNCTION py_hugepage;

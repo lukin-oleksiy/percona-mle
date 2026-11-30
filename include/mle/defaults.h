@@ -40,6 +40,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "mle/launcher.h"
@@ -102,7 +103,8 @@ struct JvmClassOptions {
       note 45); 0: glibc's adaptive default. */
   uint64_t malloc_mmap_threshold = 0;
   /** numpy asks for transparent huge pages for large arrays
-      (NUMPY_MADVISE_HUGEPAGE; mle.numpy_huge_pages, exp note 77). */
+      (NUMPY_MADVISE_HUGEPAGE; mle.numpy_huge_pages, AUTO resolved by the
+      engine: numpy_huge_pages_safe(), exp note 77). */
   bool numpy_huge_pages = false;
   /** Threads of the vector helper (com.percona.mle.api.Vectors, exp note
       33): at most this many per call, never more than the CPUs. */
@@ -118,6 +120,23 @@ struct JvmClassOptions {
   /** Paths workers must never read (ClassConfig::hidden_paths). */
   std::vector<std::string> hidden_paths;
 };
+
+/** The selected value of a THP setting file's text ("always [madvise] never"
+    -> "madvise"); "" if none is selected. */
+std::string thp_selected(std::string_view text);
+
+/** Whether numpy may ask for transparent huge pages on a host with these THP
+    settings (mle.numpy_huge_pages = AUTO, exp note 77): only where a page
+    fault never waits for memory compaction, THP defrag "defer" or "never",
+    and THP is not disabled. enabled and defrag: the texts of
+    /sys/kernel/mm/transparent_hugepage/{enabled,defrag}. why: the reason, for
+    the error log. */
+bool numpy_huge_pages_safe(std::string_view enabled, std::string_view defrag,
+                           std::string *why);
+
+/** numpy_huge_pages_safe() for this host's /sys settings (false if they
+    cannot be read). */
+bool host_numpy_huge_pages_safe(std::string *why);
 
 /** The worker class for layout and options: executable, JVM options,
     Landlock paths, environment and limits. */

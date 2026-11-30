@@ -78,11 +78,11 @@ SELECT js_jmx() AS javascript;
 --source include/wait_until_count_sessions.inc
 
 --echo # 3. mle.malloc_mmap_threshold reaches the workers (GLIBC_TUNABLES);
---echo # 0 leaves glibc's adaptive default; at most 32 MiB. numpy asks for no
---echo # transparent huge pages (NUMPY_MADVISE_HUGEPAGE=0, exp note 77): with
---echo # fresh pages for every large array, waiting for the kernel to compact
---echo # memory stalled the workers on hosts with fragmented memory;
---echo # mle.numpy_huge_pages = ON asks for them again.
+--echo # 0 leaves glibc's adaptive default; at most 32 MiB. numpy's transparent
+--echo # huge pages (NUMPY_MADVISE_HUGEPAGE, exp note 77): OFF, ON, or AUTO, on
+--echo # only where the host's THP defrag is defer or never (with madvise a page
+--echo # fault may wait for memory compaction, which stalled the workers).
+SET GLOBAL mle.numpy_huge_pages = OFF;
 --connect (con1, localhost, root,,test)
 SELECT worker_tunables();
 SELECT py_hugepage();
@@ -109,6 +109,25 @@ SELECT py_hugepage();
 --source include/wait_until_count_sessions.inc
 SET GLOBAL mle.numpy_huge_pages = DEFAULT;
 SELECT @@mle.numpy_huge_pages;
+# AUTO as this host's THP settings allow.
+--perl
+my $read = sub { open(my $f, '<', $_[0]) or return ''; my $t = <$f>; close($f); return $t =~ /\[(\S+)\]/ ? $1 : '' };
+my ($enabled, $defrag) = ($read->('/sys/kernel/mm/transparent_hugepage/enabled'),
+                          $read->('/sys/kernel/mm/transparent_hugepage/defrag'));
+my $on = $enabled ne '' && $enabled ne 'never' && ($defrag eq 'defer' || $defrag eq 'never');
+open(my $out, '>', "$ENV{MYSQLTEST_VARDIR}/tmp/thp_expected.inc") or die;
+print $out "--let \$thp_expected = numpy huge pages: " . ($on ? 'on' : 'off') . "\n";
+close($out);
+EOF
+--source $MYSQLTEST_VARDIR/tmp/thp_expected.inc
+--remove_file $MYSQLTEST_VARDIR/tmp/thp_expected.inc
+--connect (con1, localhost, root,,test)
+--disable_query_log
+--eval SELECT py_hugepage() = '$thp_expected' AS auto_as_the_host_allows
+--enable_query_log
+--disconnect con1
+--connection default
+--source include/wait_until_count_sessions.inc
 DROP FUNCTION py_churn;
 DROP FUNCTION worker_tunables;
 DROP FUNCTION py_hugepage;

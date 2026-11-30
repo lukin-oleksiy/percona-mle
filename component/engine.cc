@@ -298,7 +298,13 @@ bool start_locked(const Settings &s, std::string *error, std::string *info) {
   options.memory_max = s.memory_max;
   options.heap = std::to_string(s.heap_max >> 20) + "m";
   options.malloc_mmap_threshold = s.malloc_mmap_threshold;
-  options.numpy_huge_pages = s.numpy_huge_pages;
+  options.numpy_huge_pages = s.numpy_huge_pages == 1;
+  if (s.numpy_huge_pages == 2) {
+    std::string why;
+    options.numpy_huge_pages = mle::host_numpy_huge_pages_safe(&why);
+    log_info(std::string("mle.numpy_huge_pages = AUTO: numpy's huge pages ") +
+             (options.numpy_huge_pages ? "on" : "off") + ", " + why + " (exp note 77)");
+  }
   options.pool_size = s.pool_size;
   options.vector_threads = s.vector_threads;
   options.idle_trim_ms = s.idle_trim_ms;
