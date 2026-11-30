@@ -43,7 +43,7 @@ values map to each language is in its Appendix B.
   compiled code of these languages from the previous session. The cost
   grows with the body: for a 600-line routine, about 100 ms in GraalPy
   (`LANGUAGE PYTHON`), 11 ms in CPython, 5 ms in GraalJS and 0.4 ms in
-  V8, against 0.5–3.6 ms for a one-line routine. A connection that stays
+  V8, against 0.5–3.6 ms for a one-line routine (exp note 72). A connection that stays
   open pays it once per routine. (Java routines stay compiled in a kept
   worker, up to 64 of them, keyed by their text, schema and `USING`
   libraries: exp note 38.) Candidate improvement: the same for JavaScript
@@ -71,7 +71,7 @@ values map to each language is in its Appendix B.
   its environment puts its allocations on transparent huge pages (THP in
   `madvise` or `always` mode): top-10 of 100k vectors took 44 % less time
   in the CPython worker, but mysqld held 69–145 MiB more and `sysbench
-  oltp_read_write` (64 threads) ran 3–4 % slower. The server keeps the
+  oltp_read_write` (64 threads) ran 3–4 % slower (exp note 71). The server keeps the
   default until the workloads are known. Candidate improvements: huge
   pages for the statement service's large result blocks only, or keeping
   those blocks for the next run of a kept statement.
@@ -96,7 +96,7 @@ values map to each language is in its Appendix B.
   change a library, a routine, a right or an account; the server builds
   and delivers that event for every statement, MLE or not. Measured: about
   700 instructions (0.1–0.2 µs) per statement, 1 % of a sysbench point
-  select, not visible in throughput. Candidate improvement: a server-side
+  select, not visible in throughput (exp note 73). Candidate improvement: a server-side
   filter that delivers only the statement types a component asks for.
 * **The system time zone.** `time_zone = SYSTEM` reaches the workers as
   the IANA name of mysqld's zone; if none can be found, as the current
