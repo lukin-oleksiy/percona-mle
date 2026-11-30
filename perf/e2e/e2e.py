@@ -105,7 +105,7 @@ def sha1_of(*paths, extra=''):
 class E2E:
     def __init__(self, a):
         self.a = a
-        self.server = mle_perf.Server(a.server, a.work, a.port)
+        self.server = mle_perf.Server(a.server, a.work, a.port, a.server_arg)
         self.results = {}
         self.runs = []
         self.ids = {}
@@ -365,6 +365,7 @@ class E2E:
             'memory_gib': round(int(first('/proc/meminfo', 'MemTotal').split()[0]) / 1048576, 1),
             'kernel': platform.release(), 'os': osname, 'governor': mle_perf.governor(),
             'server_build': self.a.server, 'server_commit': mle_perf.source_commit(self.a.server),
+            'server_args': self.a.server_arg,
             'server_build_type': mle_perf.cmake_cache(self.a.server, 'CMAKE_BUILD_TYPE'),
             'mle_build': self.a.mle, 'mle_commit': mle_perf.source_commit(self.a.mle),
             'mle_component_built': mle_perf.built_at(self.a.mle),
@@ -418,6 +419,8 @@ def main():
     ap.add_argument('--min-available-gib', type=float, default=10.0, help='stop clients below this')
     ap.add_argument('--timeout', type=int, default=900, help='seconds per measurement')
     ap.add_argument('--wait-quiet', action='store_true', help='wait for a load average below 1.5 first')
+    ap.add_argument('--server-arg', action='append', default=[],
+                    help='one more mysqld option, repeatable (--loose-mle.numpy_huge_pages=ON)')
     ap.add_argument('--json', default=None, help='write the results here')
     args = ap.parse_args()
     args.server, args.mle = os.path.abspath(args.server), os.path.abspath(args.mle)

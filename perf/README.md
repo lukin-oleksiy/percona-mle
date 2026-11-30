@@ -33,6 +33,10 @@ status is 1 when a case is `SLOWER`.
                   [--suite calls,library,cold,memory] [--quick] [--only REGEX] [--wait-quiet]
                   [--work DIR] [--port 13995]
 
+`--server-arg=OPTION` (repeatable, here and in `e2e/e2e.py`) adds a mysqld option to every server start, for
+comparing a setting: `--server-arg=--loose-mle.numpy_huge_pages=ON`. Write it with `=`: argparse takes a value
+that starts with `--` for an option of its own. The JSON's environment records it (`server_args`).
+
 One server runs every worker kind at once (a routine's `LANGUAGE` chooses it): the JVM worker (GraalJS, GraalPy,
 Java), the CPython worker and the V8 worker. When the server build has them, js_lang (V8 inside mysqld) and the
 language router are installed too; the router maps `LANGUAGE JS` to the V8 worker, and to js_lang around the

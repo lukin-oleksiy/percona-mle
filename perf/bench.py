@@ -126,7 +126,7 @@ def kind_of(state):
 class Bench:
     def __init__(self, args):
         self.a = args
-        self.server = mle_perf.Server(args.server, args.work, args.port)
+        self.server = mle_perf.Server(args.server, args.work, args.port, args.server_arg)
         self.has_router = self.server.has_component('component_lang_router')
         self.has_js_lang = self.has_router and self.server.has_component('component_js_lang')
         self.results = {}
@@ -459,6 +459,7 @@ class Bench:
             'memory_gib': round(int(first('/proc/meminfo', 'MemTotal').split()[0]) / 1048576, 1),
             'kernel': platform.release(), 'os': osname, 'governor': mle_perf.governor(),
             'server_build': self.a.server, 'server_commit': mle_perf.source_commit(self.a.server),
+            'server_args': self.a.server_arg,
             'server_build_type': mle_perf.cmake_cache(self.a.server, 'CMAKE_BUILD_TYPE'),
             'mle_build': self.a.mle, 'mle_commit': mle_perf.source_commit(self.a.mle),
             'mle_component_built': mle_perf.built_at(self.a.mle),
@@ -483,6 +484,8 @@ def main():
     ap.add_argument('--work', default=None, help='data directory and logs (default <MLE build>/perf-bench)')
     ap.add_argument('--port', type=int, default=13995)
     ap.add_argument('--wait-quiet', action='store_true', help='wait for a load average below 1.5 first')
+    ap.add_argument('--server-arg', action='append', default=[],
+                    help='one more mysqld option, repeatable (--loose-mle.numpy_huge_pages=ON)')
     ap.add_argument('--json', default=None, help='write the results here')
     args = ap.parse_args()
     args.server, args.mle = os.path.abspath(args.server), os.path.abspath(args.mle)

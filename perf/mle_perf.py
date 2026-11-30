@@ -103,10 +103,12 @@ def read_pss(pid):
 class Server:
     """mysqld of a server build, with one MLE build at a time."""
 
-    def __init__(self, server_build, work, port):
+    def __init__(self, server_build, work, port, extra_args=()):
         self.build = server_build
         self.work = work
         self.port = port
+        # More mysqld options for every start (--server-arg of the tools), e.g. a setting to compare.
+        self.extra_args = list(extra_args)
         self.bin = os.path.join(server_build, 'runtime_output_directory')
         self.data = os.path.join(work, 'data')
         self.sock = os.path.join(work, 'mysqld.sock')
@@ -148,7 +150,7 @@ class Server:
                         '--port=%d' % self.port, '--mysqlx=OFF', '--skip-log-bin',
                         '--innodb-buffer-pool-size=2G', '--innodb-flush-log-at-trx-commit=2',
                         '--log-error=' + os.path.join(self.work, 'error.log'),
-                        '--pid-file=' + os.path.join(self.work, 'mysqld.pid'), *options),
+                        '--pid-file=' + os.path.join(self.work, 'mysqld.pid'), *options, *self.extra_args),
             stdout=log, stderr=log, env=dict(os.environ, **(env or {})))
         for _ in range(240):
             if subprocess.run([os.path.join(self.bin, 'mysqladmin'), '-uroot', '-S', self.sock, 'ping'],
