@@ -132,10 +132,11 @@ stored procedure (about 8 minutes); `perf/README.md` and `perf/e2e/README.md` sa
     perf/bench.py --server <release server build> --mle ../BUILD-mle-release --wait-quiet --json bench.json
     perf/e2e/e2e.py --server <release server build> --mle ../BUILD-mle-release --wait-quiet --json e2e.json
 
-**The run below:** 29 Nov 2026 (evening, the machine otherwise idle), full runs (not `--quick`), one run of each tool; the JSON with every measurement is
-in `perf/results/2026-11-29/`. A developer laptop, not a dedicated machine: HP ZBook Power G10 A, AMD Ryzen 9
-7940HS (8 cores, 16 threads), 64 GB, Ubuntu 26.04.1, kernel 7.0, CPU governor `performance`. Release builds
-(RelWithDebInfo): MLE `d1c48a2` (component and workers as on `main`), Percona Server 26.7.0 with js_lang and the
+**The run below:** 30 Nov 2026, after a fresh boot with the machine otherwise idle, full runs (not `--quick`), one run
+of each tool; the JSON with every measurement is in `perf/results/2026-11-30/`. A developer laptop, not a dedicated
+machine: HP ZBook Power G10 A, AMD Ryzen 9 7940HS (8 cores, 16 threads), 64 GB, Ubuntu 26.04.1, kernel 7.0, CPU governor `performance`, transparent huge pages
+`madvise` with defrag `defer` (advised for numpy-heavy work: `mle.numpy_huge_pages` in the user guide's
+configuration page). Release builds (RelWithDebInfo): MLE `84bec41`, Percona Server 26.7.0 with js_lang and the
 language router. GraalVM CE 25.6.5.1 (JDK 25.0.5.1), GraalPy 25.6.5 (Python 3.13), CPython 3.14.4, numpy 2.4.4, libnode
 127. MLE defaults, except `mle.heap_max` 2 GB and `mle.memory_max` 4 GB in the end-to-end run. bench.py times
 statements in the server and reports the best of 5 runs after a warm-up; lower is better everywhere except requests
@@ -144,14 +145,12 @@ per second.
 Against GraalVM 25.5.5 (the code before the update, `perf/regression.py` on the same machine): no case slower;
 Python routines with DECIMAL values 13–36 % faster.
 
-Against the run of 27 Nov (`1b6235a`, `perf/results/2026-11-27/`): CPython's small statement 23 % faster (6.87 →
-5.29 µs). Side by side on the same machine, the changes since then made CPython's small statement 21 % faster and
-its numpy `VECTOR` parameters 17 % (a focused A/B of those cases; `perf/regression.py` has no CPython cases), and
-temporal arguments 8–13 % faster with no case slower (`perf/regression.py`, 5 rounds, 45 cases).
-Between the two days other numbers moved by up to 50 % with no code behind them, mostly where a JIT decides:
-GraalJS's `executeMany` 12.8 → 19.6 ms (side by side, the code of the morning of 29 Nov gave the same, 18–23 ms;
-this case swings from one server start to the next), GraalJS's JSON 127 → 153 ms, GraalPy's `executeMany` 14.1 →
-16.3 ms. Compare columns of the same run, and changes between builds with `perf/regression.py`.
+Against the run of 29 Nov (`d1c48a2`, `perf/results/2026-11-29/`): the same within the spread between days. Since
+then `mle.numpy_huge_pages` (default `AUTO`) leaves numpy's huge pages on only where THP defrag is `defer` or
+`never`: with them off, numpy's work was 30–65 % slower in a run of the afternoon of 30 Nov (bulk Python 20 → 31–34
+ms, the numpy library case 1.9 → 2.5 s); with defrag `defer` it is back at 29 Nov's numbers. Numbers move by up to 30 %
+between days with no code behind them, mostly where a JIT decides (GraalJS's `executeMany` 19.6 → 14.0 ms this time);
+the HNSW search, under a millisecond, went 0.25 → 0.46 ms. Compare columns of the same run, and changes between builds with `perf/regression.py`.
 
 ### Calls (bench.py)
 
@@ -159,57 +158,57 @@ this case swings from one server start to the next), GraalJS's JSON 127 → 153 
 
 | | SQL (PSM) | js_lang | V8 worker | GraalJS | GraalPy | CPython | Java |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `a + b` | 1.07 | 1.18 | 1.30 | 1.25 | 1.26 | 1.28 | 1.19 |
-| Levenshtein of two strings | 91.5 | 2.15 | 2.31 | 2.43 | 2.72 | 8.99 | 1.67 |
+| `a + b` | 1.11 | 1.21 | 1.29 | 1.18 | 1.19 | 1.21 | 1.13 |
+| Levenshtein of two strings | 91.8 | 2.14 | 2.26 | 2.43 | 2.61 | 9.28 | 1.50 |
 
-A call into a worker costs 0.1–0.3 µs more than an SQL stored function's, about what js_lang's V8 inside mysqld costs;
-per-row logic runs 10 (CPython) to 55 (Java) times faster than in an SQL stored function.
+A call into a worker costs up to 0.2 µs more than an SQL stored function's, about what js_lang's V8 inside mysqld costs;
+per-row logic runs 10 (CPython) to 61 (Java) times faster than in an SQL stored function.
 
 JavaScript, one call (ms):
 
 | | js_lang | V8 worker | GraalJS |
 |---|---:|---:|---:|
-| `Math.sqrt(i) * Math.sin(i)`, 5,000,000 times | 221 | 217 | 123 |
-| make and sort 200,000 objects | 50.9 | 54.8 | 110 |
-| `JSON.stringify` 200,000 small objects, `JSON.parse` the array | 83.8 | 91.7 | 153 |
+| `Math.sqrt(i) * Math.sin(i)`, 5,000,000 times | 212 | 213 | 123 |
+| make and sort 200,000 objects | 49.0 | 53.5 | 94.3 |
+| `JSON.stringify` 200,000 small objects, `JSON.parse` the array | 80.3 | 90.7 | 141 |
 
 ### SQL from routines (bench.py)
 
 | | SQL (PSM) | V8 worker | GraalJS | GraalPy | CPython | Java |
 |---|---:|---:|---:|---:|---:|---:|
-| read 100,000 rows one by one (ms) | 93.1 | 28.2 | 24.3 | 27.6 | 35.0 | 19.9 |
-| a small statement (µs each) | | 3.83 | 3.84 | 4.50 | 5.29 | 3.28 |
-| `executeMany`, 1,000 rows (ms) | | 13.1 | 19.6 | 16.3 | 13.4 | 13.1 |
+| read 100,000 rows one by one (ms) | 91.3 | 26.4 | 24.2 | 26.3 | 36.3 | 19.8 |
+| a small statement (µs each) | | 3.79 | 3.84 | 4.32 | 5.43 | 3.29 |
+| `executeMany`, 1,000 rows (ms) | | 12.8 | 14.0 | 14.7 | 13.6 | 12.8 |
 
 ### Vectors (bench.py)
 
 | | ms |
 |---|---:|
-| 10 nearest of 100,000 `VECTOR(768)`: SQL, exact | 101 |
-| the same with an HNSW index (`M = 16`, default search settings; 5 of the exact 10 found) | 0.25 |
-| the same in GraalPy, numpy | 281 |
-| the same in CPython, numpy | 270 |
-| the same in Java, the Vector API | 243 |
-| related items of 10,000 vectors (cosine), the built-in library from Java / JavaScript / Python | 218 / 218 / 221 |
-| the same, the library on one thread (`mle.vector_threads` is 4) | 807 |
-| the same in numpy, one BLAS thread: GraalPy / CPython | 1,934 / 1,915 |
+| 10 nearest of 100,000 `VECTOR(768)`: SQL, exact | 96 |
+| the same with an HNSW index (`M = 16`, default search settings; 5 of the exact 10 found) | 0.46 |
+| the same in GraalPy, numpy | 271 |
+| the same in CPython, numpy | 260 |
+| the same in Java, the Vector API | 234 |
+| related items of 10,000 vectors (cosine), the built-in library from Java / JavaScript / Python | 217 / 218 / 217 |
+| the same, the library on one thread (`mle.vector_threads` is 4) | 794 |
+| the same in numpy, one BLAS thread: GraalPy / CPython | 1,904 / 1,874 |
 
-A `VECTOR(768)` argument costs 4.3 µs per row in GraalPy and 2.6 µs in CPython.
+A `VECTOR(768)` argument costs 4.2 µs per row in GraalPy and 2.5 µs in CPython.
 
 ### A new connection's first call (bench.py)
 
-ms at the client, median of 7 new `mysql` processes; a plain connection with no routine takes 5.2 ms:
+ms at the client, median of 7 new `mysql` processes; a plain connection with no routine takes 5.3 ms:
 
 | | new worker (pool off) | worker from the pool |
 |---|---:|---:|
-| js_lang (in mysqld) | 6.3 | |
-| V8 worker | 30 | 8.3 |
-| CPython | 60 | 16 |
-| CPython, `import numpy` | 237 | 192 |
-| GraalJS | 744 | 161 |
-| Java | 651 | 54 |
-| GraalPy | 2,229 | 1,752 |
-| GraalPy, `import numpy` | 4,379 | 3,909 |
+| js_lang (in mysqld) | 7.4 | |
+| V8 worker | 28 | 6.9 |
+| CPython | 58 | 16 |
+| CPython, `import numpy` | 223 | 187 |
+| GraalJS | 715 | 150 |
+| Java | 627 | 50 |
+| GraalPy | 2,124 | 1,700 |
+| GraalPy, `import numpy` | 4,146 | 3,795 |
 
 A worker from the pool has the polyglot engine ready and sets JavaScript and GraalPy up on their first use, which
 keeps Java and Python workers smaller; `mle.pool_prewarm` sets them up in advance (`js`: GraalJS's first call in
@@ -221,13 +220,13 @@ PSS in MiB per worker, one worker alone and each of eight at once (they share co
 
 | | one | each of eight |
 |---|---:|---:|
-| V8 worker | 38 | 10 |
+| V8 worker | 37 | 10 |
 | CPython | 16 | 11 |
 | CPython, numpy | 31 | 22 |
-| Java | 247 | 140 |
-| GraalJS | 309 | 207 |
-| GraalPy | 519 | 442 |
-| GraalPy, numpy | 587 | 504 |
+| Java | 241 | 140 |
+| GraalJS | 310 | 207 |
+| GraalPy | 549 | 409 |
+| GraalPy, numpy | 596 | 489 |
 
 js_lang costs 0.5 MiB per session inside mysqld. The JVM worker maps its AOT cache at the cache's own address
 (`-XX:ArchiveRelocationMode=0`), so that workers share its pages. Side by side with the cache relocated, as the JDK
@@ -237,25 +236,26 @@ measurement's noise (5 rounds, GraalVM 25.6).
 
 ### An application against the same logic in MLE (e2e.py)
 
-Clients in a network namespace with 1 ms added delay (round trip 1.14 ms, an application server on a LAN); clients
+Clients in a network namespace with 1 ms added delay (round trip 1.20 ms, an application server on a LAN); clients
 and server on the same laptop. Median ms per request with one client (change against the application in the same
 language), and requests per second with several clients:
 
 | Case | Java app | `LANGUAGE JAVA` | Python app (numpy) | `LANGUAGE PYTHON` (GraalPy) | `LANGUAGE CPYTHON` |
 |---|---:|---:|---:|---:|---:|
-| `chatty`: 3 dependent queries, 200 HNSW candidates | 6.51 | 3.69 (−43 %) | 7.8 | 6.54 (−16 %) | 5.09 (−35 %) |
-| `mmr500`: re-rank 500 candidates with their vectors | 4.72 | 3.84 (−19 %) | 7.15 | 7.54 (+5 %) | 7.07 (−1 %) |
-| `rescore1000`: rescore 1,000 candidates | 5.53 | 4.69 (−15 %) | 6.53 | 7.32 (+12 %) | 7.05 (+8 %) |
-| `bulk`: ~5,000 vectors of a category | 26.6 | 17.2 (−35 %) | 41.0 | 21.1 (−48 %) | 21.1 (−48 %) |
-| `wb200`: read 200 rows, score, upsert, commit | 7.19 | 4.49 (−38 %) | 6.87 | 6.6 (−4 %) | 6.63 (−4 %) |
-| `wb1000`: the same with 1,000 rows | 14.4 | 10.5 (−27 %) | 18.2 | 14.3 (−21 %) | 15.2 (−16 %) |
-| `wbvec200`: write back 200 rows with a `VECTOR(768)` each | 15.9 | 12.1 (−24 %) | 27.0 | 14.6 (−46 %) | 15.6 (−42 %) |
-| `chatty`, 8 clients (req/s) | 1,212 | 1,612 | 904 | 817 | 1,262 |
-| `mmr500`, 8 clients (req/s) | 1,154 | 1,433 | 764 | 835 | 942 |
-| `wb200`, 4 clients (req/s) | 543 | 830 | 532 | 524 | 545 |
+| `chatty`: 3 dependent queries, 200 HNSW candidates | 6.43 | 3.70 (−42 %) | 7.53 | 6.45 (−14 %) | 4.91 (−35 %) |
+| `mmr500`: re-rank 500 candidates with their vectors | 4.56 | 3.95 (−14 %) | 6.96 | 7.62 (+10 %) | 7.00 (+1 %) |
+| `rescore1000`: rescore 1,000 candidates | 5.40 | 4.66 (−14 %) | 6.27 | 7.41 (+18 %) | 7.13 (+14 %) |
+| `bulk`: ~5,000 vectors of a category | 25.9 | 17.1 (−34 %) | 39.5 | 20.7 (−48 %) | 20.3 (−49 %) |
+| `wb200`: read 200 rows, score, upsert, commit | 7.30 | 4.48 (−39 %) | 6.82 | 6.32 (−7 %) | 6.43 (−6 %) |
+| `wb1000`: the same with 1,000 rows | 13.9 | 10.3 (−26 %) | 17.8 | 14.2 (−20 %) | 14.6 (−18 %) |
+| `wbvec200`: write back 200 rows with a `VECTOR(768)` each | 15.3 | 10.9 (−29 %) | 25.9 | 14.0 (−46 %) | 15.2 (−41 %) |
+| `chatty`, 8 clients (req/s) | 1,237 | 1,648 | 940 | 913 | 1,298 |
+| `mmr500`, 8 clients (req/s) | 1,171 | 1,493 | 797 | 853 | 956 |
+| `wb200`, 4 clients (req/s) | 564 | 864 | 547 | 530 | 580 |
 
 MLE wins where the application needs several round trips or moves many rows; where one query brings all the data
-and the work is numpy's, the Python application is about as fast (`mmr500`) or 8–12 % faster (`rescore1000`).
+and the work is numpy's, the Python application is as fast or up to 10 % faster (`mmr500`) and 14–18 % faster
+(`rescore1000`).
 
 ### The protocol specification against the code before it
 
