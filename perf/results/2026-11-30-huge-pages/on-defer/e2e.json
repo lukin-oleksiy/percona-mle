@@ -1,0 +1,1646 @@
+{
+ "schema": 1,
+ "tool": "perf/e2e/e2e.py",
+ "time": "2026-11-30T16:21:18+0200",
+ "cases": {
+  "chatty": "3 dependent queries: profile and history, 200 HNSW candidates, promotions",
+  "mmr500": "MMR re-rank of 500 HNSW candidates (with their vectors)",
+  "rescore1000": "rescore 1,000 HNSW candidates",
+  "bulk": "all ~5,000 vectors of a category: centroid, 10 typical, 10 outliers",
+  "wb200": "write-back: read 200 rows, score, upsert, commit",
+  "wb1000": "write-back: read 1,000 rows, score, upsert, commit",
+  "wbvec200": "write-back: 200 rows with a VECTOR(768) each"
+ },
+ "variants": {
+  "java.app": "Java application (Connector/J)",
+  "java.jvm": "MLE, LANGUAGE JAVA (JVM worker)",
+  "python.app": "Python application (numpy)",
+  "python.jvm": "MLE, LANGUAGE PYTHON (GraalPy)",
+  "python.cpython": "MLE, LANGUAGE CPYTHON"
+ },
+ "environment": {
+  "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+  "cpus": 16,
+  "memory_gib": 59.4,
+  "kernel": "7.0.0-44-generic",
+  "os": "Ubuntu 26.04.1 LTS",
+  "governor": "performance",
+  "server_build": "/home/al/projects-m/BUILD-lang-router-release",
+  "server_commit": "587c064a86",
+  "server_args": [
+   "--loose-mle.numpy_huge_pages=ON"
+  ],
+  "server_build_type": "RelWithDebInfo",
+  "mle_build": "/home/al/projects-m/BUILD-mle-release",
+  "mle_commit": "5f6bd7f509",
+  "mle_component_built": "2026-11-30T12:18:43",
+  "mle_build_type": "RelWithDebInfo",
+  "server_version": "26.7.0-1",
+  "languages": "JavaScript,Python,Java,JS,CPython",
+  "settings": {
+   "bind_address": "127.0.0.1,10.213.94.1",
+   "innodb_buffer_pool_size": "4294967296",
+   "innodb_flush_log_at_trx_commit": "1",
+   "mle.cgroup_base": "AUTO",
+   "mle.console": "OFF",
+   "mle.cpython_memory_max": "1073741824",
+   "mle.cpython_pool_size": "2",
+   "mle.dir": "/home/al/projects-m/BUILD-mle-release/perf-e2e/plugins-71cfc984/mle",
+   "mle.heap_max": "2147483648",
+   "mle.idle_trim_ms": "5000",
+   "mle.interrupt_grace_ms": "1000",
+   "mle.java_home": "",
+   "mle.languages": "JAVASCRIPT,PYTHON,JAVA,JS,CPYTHON",
+   "mle.malloc_mmap_threshold": "4194304",
+   "mle.max_workers": "64",
+   "mle.memory_max": "4294967296",
+   "mle.numpy_huge_pages": "ON",
+   "mle.package_dir": "",
+   "mle.pool_prewarm": "vectors",
+   "mle.pool_size": "2",
+   "mle.spin_us": "50",
+   "mle.sql_call_results_max": "0",
+   "mle.sql_chunk_rows": "1000",
+   "mle.sql_exec_time": "OFF",
+   "mle.sql_result_max": "1073741824",
+   "mle.sql_row_max": "16777216",
+   "mle.sql_statement_cache": "16",
+   "mle.sql_statements_max": "1024",
+   "mle.v8_heap_max": "536870912",
+   "mle.v8_memory_max": "1073741824",
+   "mle.v8_pool_size": "2",
+   "mle.vector_threads": "4",
+   "mle.worker_cache_size": "4",
+   "mle.worker_cache_timeout": "60"
+  },
+  "java_client": {
+   "jdk": "OpenJDK Runtime Environment GraalVM CE 25.6.5.1+2.1 (build 25.0.5.1+2-jvmci-25.6-b29)",
+   "connector": "mysql-connector-j-9.5.0.jar",
+   "dot": "vector-api"
+  },
+  "tool_commit": "5f6bd7f509",
+  "network": {
+   "mode": "netns+netem",
+   "delay_ms": 1.0,
+   "mtu": 1500,
+   "rtt_ms": 1.14
+  },
+  "server_warm_s": 5.7,
+  "load_start": 1.35,
+  "load_end": 13.79,
+  "seconds": 576,
+  "quick": false,
+  "python_client": {
+   "mysql-connector-python": "26.10.0",
+   "numpy": "2.5.5"
+  }
+ },
+ "checks": {
+  "chatty": "same ids",
+  "mmr500": "same ids",
+  "rescore1000": "same ids",
+  "bulk": "same ids",
+  "wb200": "same ids",
+  "wb1000": "same ids",
+  "wbvec200": "same ids"
+ },
+ "results": {
+  "e2e.chatty.java.app.p50_ms": {
+   "value": 6.184,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.app.p95_ms": {
+   "value": 7.054,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.app.qps": {
+   "value": 158.5,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.java.jvm.p50_ms": {
+   "value": 3.645,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.jvm.p95_ms": {
+   "value": 4.341,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.jvm.qps": {
+   "value": 267.2,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.python.app.p50_ms": {
+   "value": 7.962,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.app.p95_ms": {
+   "value": 8.693,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.app.qps": {
+   "value": 124.3,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.python.jvm.p50_ms": {
+   "value": 6.087,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.jvm.p95_ms": {
+   "value": 6.847,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.jvm.qps": {
+   "value": 161.9,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.python.cpython.p50_ms": {
+   "value": 5.025,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.cpython.p95_ms": {
+   "value": 5.804,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.cpython.qps": {
+   "value": 194.9,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.java.app.p50_ms": {
+   "value": 4.703,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.app.p95_ms": {
+   "value": 5.407,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.app.qps": {
+   "value": 210.1,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.java.jvm.p50_ms": {
+   "value": 3.901,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.jvm.p95_ms": {
+   "value": 4.64,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.jvm.qps": {
+   "value": 251.1,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.python.app.p50_ms": {
+   "value": 7.114,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.app.p95_ms": {
+   "value": 7.797,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.app.qps": {
+   "value": 138.9,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.python.jvm.p50_ms": {
+   "value": 7.498,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.jvm.p95_ms": {
+   "value": 9.057,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.jvm.qps": {
+   "value": 128.5,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.python.cpython.p50_ms": {
+   "value": 6.932,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.cpython.p95_ms": {
+   "value": 7.598,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.cpython.qps": {
+   "value": 142.2,
+   "unit": "requests/s"
+  },
+  "e2e.rescore1000.java.app.p50_ms": {
+   "value": 5.476,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.java.app.p95_ms": {
+   "value": 5.88,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.java.app.qps": {
+   "value": 180.2,
+   "unit": "requests/s"
+  },
+  "e2e.rescore1000.java.jvm.p50_ms": {
+   "value": 4.726,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.java.jvm.p95_ms": {
+   "value": 5.299,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.java.jvm.qps": {
+   "value": 209.9,
+   "unit": "requests/s"
+  },
+  "e2e.rescore1000.python.app.p50_ms": {
+   "value": 6.377,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.python.app.p95_ms": {
+   "value": 6.893,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.python.app.qps": {
+   "value": 154.7,
+   "unit": "requests/s"
+  },
+  "e2e.rescore1000.python.jvm.p50_ms": {
+   "value": 7.53,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.python.jvm.p95_ms": {
+   "value": 8.633,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.python.jvm.qps": {
+   "value": 130.1,
+   "unit": "requests/s"
+  },
+  "e2e.rescore1000.python.cpython.p50_ms": {
+   "value": 7.049,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.python.cpython.p95_ms": {
+   "value": 7.746,
+   "unit": "ms"
+  },
+  "e2e.rescore1000.python.cpython.qps": {
+   "value": 140.0,
+   "unit": "requests/s"
+  },
+  "e2e.bulk.java.app.p50_ms": {
+   "value": 26.518,
+   "unit": "ms"
+  },
+  "e2e.bulk.java.app.p95_ms": {
+   "value": 28.603,
+   "unit": "ms"
+  },
+  "e2e.bulk.java.app.qps": {
+   "value": 37.4,
+   "unit": "requests/s"
+  },
+  "e2e.bulk.java.jvm.p50_ms": {
+   "value": 16.944,
+   "unit": "ms"
+  },
+  "e2e.bulk.java.jvm.p95_ms": {
+   "value": 20.719,
+   "unit": "ms"
+  },
+  "e2e.bulk.java.jvm.qps": {
+   "value": 57.1,
+   "unit": "requests/s"
+  },
+  "e2e.bulk.python.app.p50_ms": {
+   "value": 40.662,
+   "unit": "ms"
+  },
+  "e2e.bulk.python.app.p95_ms": {
+   "value": 43.671,
+   "unit": "ms"
+  },
+  "e2e.bulk.python.app.qps": {
+   "value": 24.5,
+   "unit": "requests/s"
+  },
+  "e2e.bulk.python.jvm.p50_ms": {
+   "value": 20.585,
+   "unit": "ms"
+  },
+  "e2e.bulk.python.jvm.p95_ms": {
+   "value": 25.648,
+   "unit": "ms"
+  },
+  "e2e.bulk.python.jvm.qps": {
+   "value": 46.8,
+   "unit": "requests/s"
+  },
+  "e2e.bulk.python.cpython.p50_ms": {
+   "value": 20.27,
+   "unit": "ms"
+  },
+  "e2e.bulk.python.cpython.p95_ms": {
+   "value": 22.291,
+   "unit": "ms"
+  },
+  "e2e.bulk.python.cpython.qps": {
+   "value": 48.9,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.java.app.p50_ms": {
+   "value": 7.354,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.app.p95_ms": {
+   "value": 8.266,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.app.qps": {
+   "value": 134.4,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.java.jvm.p50_ms": {
+   "value": 4.479,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.jvm.p95_ms": {
+   "value": 5.188,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.jvm.qps": {
+   "value": 220.2,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.python.app.p50_ms": {
+   "value": 7.026,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.app.p95_ms": {
+   "value": 7.987,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.app.qps": {
+   "value": 136.4,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.python.jvm.p50_ms": {
+   "value": 6.367,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.jvm.p95_ms": {
+   "value": 7.57,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.jvm.qps": {
+   "value": 151.5,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.python.cpython.p50_ms": {
+   "value": 6.616,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.cpython.p95_ms": {
+   "value": 7.488,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.cpython.qps": {
+   "value": 148.5,
+   "unit": "requests/s"
+  },
+  "e2e.wb1000.java.app.p50_ms": {
+   "value": 14.116,
+   "unit": "ms"
+  },
+  "e2e.wb1000.java.app.p95_ms": {
+   "value": 17.845,
+   "unit": "ms"
+  },
+  "e2e.wb1000.java.app.qps": {
+   "value": 66.9,
+   "unit": "requests/s"
+  },
+  "e2e.wb1000.java.jvm.p50_ms": {
+   "value": 10.382,
+   "unit": "ms"
+  },
+  "e2e.wb1000.java.jvm.p95_ms": {
+   "value": 12.438,
+   "unit": "ms"
+  },
+  "e2e.wb1000.java.jvm.qps": {
+   "value": 94.1,
+   "unit": "requests/s"
+  },
+  "e2e.wb1000.python.app.p50_ms": {
+   "value": 17.921,
+   "unit": "ms"
+  },
+  "e2e.wb1000.python.app.p95_ms": {
+   "value": 19.885,
+   "unit": "ms"
+  },
+  "e2e.wb1000.python.app.qps": {
+   "value": 55.0,
+   "unit": "requests/s"
+  },
+  "e2e.wb1000.python.jvm.p50_ms": {
+   "value": 14.021,
+   "unit": "ms"
+  },
+  "e2e.wb1000.python.jvm.p95_ms": {
+   "value": 17.948,
+   "unit": "ms"
+  },
+  "e2e.wb1000.python.jvm.qps": {
+   "value": 68.6,
+   "unit": "requests/s"
+  },
+  "e2e.wb1000.python.cpython.p50_ms": {
+   "value": 14.691,
+   "unit": "ms"
+  },
+  "e2e.wb1000.python.cpython.p95_ms": {
+   "value": 16.625,
+   "unit": "ms"
+  },
+  "e2e.wb1000.python.cpython.qps": {
+   "value": 66.8,
+   "unit": "requests/s"
+  },
+  "e2e.wbvec200.java.app.p50_ms": {
+   "value": 15.804,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.java.app.p95_ms": {
+   "value": 18.168,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.java.app.qps": {
+   "value": 61.5,
+   "unit": "requests/s"
+  },
+  "e2e.wbvec200.java.jvm.p50_ms": {
+   "value": 10.793,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.java.jvm.p95_ms": {
+   "value": 13.867,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.java.jvm.qps": {
+   "value": 86.1,
+   "unit": "requests/s"
+  },
+  "e2e.wbvec200.python.app.p50_ms": {
+   "value": 26.384,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.python.app.p95_ms": {
+   "value": 29.286,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.python.app.qps": {
+   "value": 37.4,
+   "unit": "requests/s"
+  },
+  "e2e.wbvec200.python.jvm.p50_ms": {
+   "value": 14.079,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.python.jvm.p95_ms": {
+   "value": 24.236,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.python.jvm.qps": {
+   "value": 64.6,
+   "unit": "requests/s"
+  },
+  "e2e.wbvec200.python.cpython.p50_ms": {
+   "value": 15.349,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.python.cpython.p95_ms": {
+   "value": 18.307,
+   "unit": "ms"
+  },
+  "e2e.wbvec200.python.cpython.qps": {
+   "value": 62.2,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.java.app.c8_p50_ms": {
+   "value": 6.421,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.app.c8_p95_ms": {
+   "value": 7.555,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.app.c8_qps": {
+   "value": 1208.8,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.java.jvm.c8_p50_ms": {
+   "value": 4.597,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.jvm.c8_p95_ms": {
+   "value": 5.672,
+   "unit": "ms"
+  },
+  "e2e.chatty.java.jvm.c8_qps": {
+   "value": 1682.6,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.python.app.c8_p50_ms": {
+   "value": 8.454,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.app.c8_p95_ms": {
+   "value": 9.654,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.app.c8_qps": {
+   "value": 927.7,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.python.jvm.c8_p50_ms": {
+   "value": 9.816,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.jvm.c8_p95_ms": {
+   "value": 15.022,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.jvm.c8_qps": {
+   "value": 699.8,
+   "unit": "requests/s"
+  },
+  "e2e.chatty.python.cpython.c8_p50_ms": {
+   "value": 6.076,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.cpython.c8_p95_ms": {
+   "value": 7.034,
+   "unit": "ms"
+  },
+  "e2e.chatty.python.cpython.c8_qps": {
+   "value": 1293.0,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.java.app.c8_p50_ms": {
+   "value": 6.682,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.app.c8_p95_ms": {
+   "value": 7.628,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.app.c8_qps": {
+   "value": 1178.3,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.java.jvm.c8_p50_ms": {
+   "value": 5.316,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.jvm.c8_p95_ms": {
+   "value": 6.248,
+   "unit": "ms"
+  },
+  "e2e.mmr500.java.jvm.c8_qps": {
+   "value": 1470.6,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.python.app.c8_p50_ms": {
+   "value": 10.098,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.app.c8_p95_ms": {
+   "value": 11.756,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.app.c8_qps": {
+   "value": 776.4,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.python.jvm.c8_p50_ms": {
+   "value": 8.634,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.jvm.c8_p95_ms": {
+   "value": 11.219,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.jvm.c8_qps": {
+   "value": 873.0,
+   "unit": "requests/s"
+  },
+  "e2e.mmr500.python.cpython.c8_p50_ms": {
+   "value": 8.253,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.cpython.c8_p95_ms": {
+   "value": 9.262,
+   "unit": "ms"
+  },
+  "e2e.mmr500.python.cpython.c8_qps": {
+   "value": 943.7,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.java.app.c4_p50_ms": {
+   "value": 6.97,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.app.c4_p95_ms": {
+   "value": 8.16,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.app.c4_qps": {
+   "value": 561.2,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.java.jvm.c4_p50_ms": {
+   "value": 4.47,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.jvm.c4_p95_ms": {
+   "value": 5.872,
+   "unit": "ms"
+  },
+  "e2e.wb200.java.jvm.c4_qps": {
+   "value": 841.7,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.python.app.c4_p50_ms": {
+   "value": 7.223,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.app.c4_p95_ms": {
+   "value": 8.357,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.app.c4_qps": {
+   "value": 536.1,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.python.jvm.c4_p50_ms": {
+   "value": 6.998,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.jvm.c4_p95_ms": {
+   "value": 9.252,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.jvm.c4_qps": {
+   "value": 540.4,
+   "unit": "requests/s"
+  },
+  "e2e.wb200.python.cpython.c4_p50_ms": {
+   "value": 6.693,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.cpython.c4_p95_ms": {
+   "value": 8.084,
+   "unit": "ms"
+  },
+  "e2e.wb200.python.cpython.c4_qps": {
+   "value": 580.1,
+   "unit": "requests/s"
+  }
+ },
+ "runs": [
+  {
+   "case": "chatty",
+   "client": "java",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 6.184,
+   "p95_ms": 7.054,
+   "mean_ms": 6.306,
+   "qps": 158.5,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.6,
+   "load": 1.24
+  },
+  {
+   "case": "chatty",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 3.645,
+   "p95_ms": 4.341,
+   "mean_ms": 3.741,
+   "qps": 267.2,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 3.1,
+   "load": 1.24
+  },
+  {
+   "case": "chatty",
+   "client": "python",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 7.962,
+   "p95_ms": 8.693,
+   "mean_ms": 8.038,
+   "qps": 124.3,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.9,
+   "load": 1.22
+  },
+  {
+   "case": "chatty",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 6.087,
+   "p95_ms": 6.847,
+   "mean_ms": 6.169,
+   "qps": 161.9,
+   "warm": [
+    600
+   ],
+   "converged": true,
+   "seconds": 10.5,
+   "load": 1.65
+  },
+  {
+   "case": "chatty",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 5.025,
+   "p95_ms": 5.804,
+   "mean_ms": 5.126,
+   "qps": 194.9,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 3.5,
+   "load": 1.68
+  },
+  {
+   "case": "mmr500",
+   "client": "java",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 4.703,
+   "p95_ms": 5.407,
+   "mean_ms": 4.757,
+   "qps": 210.1,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 3.5,
+   "load": 1.78
+  },
+  {
+   "case": "mmr500",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 3.901,
+   "p95_ms": 4.64,
+   "mean_ms": 3.98,
+   "qps": 251.1,
+   "warm": [
+    450
+   ],
+   "converged": true,
+   "seconds": 3.2,
+   "load": 1.78
+  },
+  {
+   "case": "mmr500",
+   "client": "python",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 7.114,
+   "p95_ms": 7.797,
+   "mean_ms": 7.197,
+   "qps": 138.9,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.5,
+   "load": 1.72
+  },
+  {
+   "case": "mmr500",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 7.498,
+   "p95_ms": 9.057,
+   "mean_ms": 7.777,
+   "qps": 128.5,
+   "warm": [
+    450
+   ],
+   "converged": true,
+   "seconds": 5.5,
+   "load": 1.9
+  },
+  {
+   "case": "mmr500",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 6.932,
+   "p95_ms": 7.598,
+   "mean_ms": 7.027,
+   "qps": 142.2,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.4,
+   "load": 1.75
+  },
+  {
+   "case": "rescore1000",
+   "client": "java",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 5.476,
+   "p95_ms": 5.88,
+   "mean_ms": 5.548,
+   "qps": 180.2,
+   "warm": [
+    450
+   ],
+   "converged": true,
+   "seconds": 4.3,
+   "load": 2.01
+  },
+  {
+   "case": "rescore1000",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 4.726,
+   "p95_ms": 5.299,
+   "mean_ms": 4.762,
+   "qps": 209.9,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 3.3,
+   "load": 1.85
+  },
+  {
+   "case": "rescore1000",
+   "client": "python",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 6.377,
+   "p95_ms": 6.893,
+   "mean_ms": 6.46,
+   "qps": 154.7,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.0,
+   "load": 1.78
+  },
+  {
+   "case": "rescore1000",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 7.53,
+   "p95_ms": 8.633,
+   "mean_ms": 7.678,
+   "qps": 130.1,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.9,
+   "load": 1.64
+  },
+  {
+   "case": "rescore1000",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 7.049,
+   "p95_ms": 7.746,
+   "mean_ms": 7.14,
+   "qps": 140.0,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.5,
+   "load": 1.51
+  },
+  {
+   "case": "bulk",
+   "client": "java",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 26.518,
+   "p95_ms": 28.603,
+   "mean_ms": 26.754,
+   "qps": 37.4,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 16.9,
+   "load": 1.39
+  },
+  {
+   "case": "bulk",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 16.944,
+   "p95_ms": 20.719,
+   "mean_ms": 17.509,
+   "qps": 57.1,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 11.0,
+   "load": 1.33
+  },
+  {
+   "case": "bulk",
+   "client": "python",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 40.662,
+   "p95_ms": 43.671,
+   "mean_ms": 40.892,
+   "qps": 24.5,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 24.7,
+   "load": 1.42
+  },
+  {
+   "case": "bulk",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 20.585,
+   "p95_ms": 25.648,
+   "mean_ms": 21.355,
+   "qps": 46.8,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 13.3,
+   "load": 1.4
+  },
+  {
+   "case": "bulk",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 20.27,
+   "p95_ms": 22.291,
+   "mean_ms": 20.453,
+   "qps": 48.9,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 12.6,
+   "load": 1.34
+  },
+  {
+   "case": "wb200",
+   "client": "java",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 7.354,
+   "p95_ms": 8.266,
+   "mean_ms": 7.438,
+   "qps": 134.4,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 5.1,
+   "load": 1.31
+  },
+  {
+   "case": "wb200",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 4.479,
+   "p95_ms": 5.188,
+   "mean_ms": 4.54,
+   "qps": 220.2,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 3.2,
+   "load": 1.28
+  },
+  {
+   "case": "wb200",
+   "client": "python",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 7.026,
+   "p95_ms": 7.987,
+   "mean_ms": 7.325,
+   "qps": 136.4,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.5,
+   "load": 1.26
+  },
+  {
+   "case": "wb200",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 6.367,
+   "p95_ms": 7.57,
+   "mean_ms": 6.595,
+   "qps": 151.5,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.5,
+   "load": 1.24
+  },
+  {
+   "case": "wb200",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 6.616,
+   "p95_ms": 7.488,
+   "mean_ms": 6.727,
+   "qps": 148.5,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 4.2,
+   "load": 1.3
+  },
+  {
+   "case": "wb1000",
+   "client": "java",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 14.116,
+   "p95_ms": 17.845,
+   "mean_ms": 14.954,
+   "qps": 66.9,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 9.8,
+   "load": 1.36
+  },
+  {
+   "case": "wb1000",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 10.382,
+   "p95_ms": 12.438,
+   "mean_ms": 10.623,
+   "qps": 94.1,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 6.9,
+   "load": 1.3
+  },
+  {
+   "case": "wb1000",
+   "client": "python",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 17.921,
+   "p95_ms": 19.885,
+   "mean_ms": 18.169,
+   "qps": 55.0,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 11.1,
+   "load": 1.33
+  },
+  {
+   "case": "wb1000",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 14.021,
+   "p95_ms": 17.948,
+   "mean_ms": 14.571,
+   "qps": 68.6,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 9.1,
+   "load": 1.35
+  },
+  {
+   "case": "wb1000",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 14.691,
+   "p95_ms": 16.625,
+   "mean_ms": 14.954,
+   "qps": 66.8,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 9.2,
+   "load": 1.38
+  },
+  {
+   "case": "wbvec200",
+   "client": "java",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 15.804,
+   "p95_ms": 18.168,
+   "mean_ms": 16.257,
+   "qps": 61.5,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 10.6,
+   "load": 1.24
+  },
+  {
+   "case": "wbvec200",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 10.793,
+   "p95_ms": 13.867,
+   "mean_ms": 11.605,
+   "qps": 86.1,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 7.4,
+   "load": 1.22
+  },
+  {
+   "case": "wbvec200",
+   "client": "python",
+   "variant": "app",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 26.384,
+   "p95_ms": 29.286,
+   "mean_ms": 26.727,
+   "qps": 37.4,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 16.2,
+   "load": 1.16
+  },
+  {
+   "case": "wbvec200",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 14.079,
+   "p95_ms": 24.236,
+   "mean_ms": 15.48,
+   "qps": 64.6,
+   "warm": [
+    450
+   ],
+   "converged": true,
+   "seconds": 10.4,
+   "load": 1.43
+  },
+  {
+   "case": "wbvec200",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 1,
+   "requests": 200,
+   "p50_ms": 15.349,
+   "p95_ms": 18.307,
+   "mean_ms": 16.069,
+   "qps": 62.2,
+   "warm": [
+    400
+   ],
+   "converged": true,
+   "seconds": 9.8,
+   "load": 1.6
+  },
+  {
+   "case": "chatty",
+   "client": "java",
+   "variant": "app",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 6.421,
+   "p95_ms": 7.555,
+   "mean_ms": 6.539,
+   "qps": 1208.8,
+   "warm": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ],
+   "converged": true,
+   "seconds": 4.7,
+   "load": 1.63
+  },
+  {
+   "case": "chatty",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 4.597,
+   "p95_ms": 5.672,
+   "mean_ms": 4.725,
+   "qps": 1682.6,
+   "warm": [
+    600,
+    550,
+    450,
+    500,
+    550,
+    850,
+    600,
+    400
+   ],
+   "converged": true,
+   "seconds": 7.0,
+   "load": 2.14
+  },
+  {
+   "case": "chatty",
+   "client": "python",
+   "variant": "app",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 8.454,
+   "p95_ms": 9.654,
+   "mean_ms": 8.567,
+   "qps": 927.7,
+   "warm": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ],
+   "converged": true,
+   "seconds": 5.3,
+   "load": 2.29
+  },
+  {
+   "case": "chatty",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 9.816,
+   "p95_ms": 15.022,
+   "mean_ms": 10.692,
+   "qps": 699.8,
+   "warm": [
+    400,
+    650,
+    900,
+    650,
+    850,
+    450,
+    450,
+    450
+   ],
+   "converged": true,
+   "seconds": 36.6,
+   "load": 13.63
+  },
+  {
+   "case": "chatty",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 6.076,
+   "p95_ms": 7.034,
+   "mean_ms": 6.168,
+   "qps": 1293.0,
+   "warm": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    550,
+    400,
+    550
+   ],
+   "converged": true,
+   "seconds": 5.3,
+   "load": 13.26
+  },
+  {
+   "case": "mmr500",
+   "client": "java",
+   "variant": "app",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 6.682,
+   "p95_ms": 7.628,
+   "mean_ms": 6.728,
+   "qps": 1178.3,
+   "warm": [
+    500,
+    500,
+    400,
+    400,
+    500,
+    400,
+    500,
+    400
+   ],
+   "converged": true,
+   "seconds": 5.4,
+   "load": 14.28
+  },
+  {
+   "case": "mmr500",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 5.316,
+   "p95_ms": 6.248,
+   "mean_ms": 5.382,
+   "qps": 1470.6,
+   "warm": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    500,
+    500
+   ],
+   "converged": true,
+   "seconds": 6.9,
+   "load": 12.87
+  },
+  {
+   "case": "mmr500",
+   "client": "python",
+   "variant": "app",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 10.098,
+   "p95_ms": 11.756,
+   "mean_ms": 10.191,
+   "qps": 776.4,
+   "warm": [
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ],
+   "converged": true,
+   "seconds": 6.3,
+   "load": 12.72
+  },
+  {
+   "case": "mmr500",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 8.634,
+   "p95_ms": 11.219,
+   "mean_ms": 8.896,
+   "qps": 873.0,
+   "warm": [
+    400,
+    750,
+    800,
+    850,
+    700,
+    550,
+    600,
+    550
+   ],
+   "converged": true,
+   "seconds": 37.9,
+   "load": 19.49
+  },
+  {
+   "case": "mmr500",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 8,
+   "requests": 1600,
+   "p50_ms": 8.253,
+   "p95_ms": 9.262,
+   "mean_ms": 8.333,
+   "qps": 943.7,
+   "warm": [
+    600,
+    650,
+    400,
+    400,
+    400,
+    400,
+    400,
+    400
+   ],
+   "converged": true,
+   "seconds": 7.5,
+   "load": 18.17
+  },
+  {
+   "case": "wb200",
+   "client": "java",
+   "variant": "app",
+   "clients": 4,
+   "requests": 800,
+   "p50_ms": 6.97,
+   "p95_ms": 8.16,
+   "mean_ms": 7.093,
+   "qps": 561.2,
+   "warm": [
+    400,
+    400,
+    400,
+    450
+   ],
+   "converged": true,
+   "seconds": 5.3,
+   "load": 17.28
+  },
+  {
+   "case": "wb200",
+   "client": "java",
+   "variant": "jvm",
+   "clients": 4,
+   "requests": 800,
+   "p50_ms": 4.47,
+   "p95_ms": 5.872,
+   "mean_ms": 4.717,
+   "qps": 841.7,
+   "warm": [
+    400,
+    450,
+    500,
+    450
+   ],
+   "converged": true,
+   "seconds": 5.0,
+   "load": 17.09
+  },
+  {
+   "case": "wb200",
+   "client": "python",
+   "variant": "app",
+   "clients": 4,
+   "requests": 800,
+   "p50_ms": 7.223,
+   "p95_ms": 8.357,
+   "mean_ms": 7.423,
+   "qps": 536.1,
+   "warm": [
+    400,
+    400,
+    400,
+    400
+   ],
+   "converged": true,
+   "seconds": 4.7,
+   "load": 16.04
+  },
+  {
+   "case": "wb200",
+   "client": "python",
+   "variant": "jvm",
+   "clients": 4,
+   "requests": 800,
+   "p50_ms": 6.998,
+   "p95_ms": 9.252,
+   "mean_ms": 7.297,
+   "qps": 540.4,
+   "warm": [
+    550,
+    700,
+    550,
+    600
+   ],
+   "converged": true,
+   "seconds": 18.0,
+   "load": 14.9
+  },
+  {
+   "case": "wb200",
+   "client": "python",
+   "variant": "cpython",
+   "clients": 4,
+   "requests": 800,
+   "p50_ms": 6.693,
+   "p95_ms": 8.084,
+   "mean_ms": 6.861,
+   "qps": 580.1,
+   "warm": [
+    400,
+    400,
+    400,
+    400
+   ],
+   "converged": true,
+   "seconds": 4.6,
+   "load": 13.79
+  }
+ ]
+}

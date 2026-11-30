@@ -149,7 +149,7 @@ Python routines with DECIMAL values 13–36 % faster.
 Against the run of 29 Nov (`d1c48a2`, `perf/results/2026-11-29/`): the same within the spread between days. Since
 then `mle.numpy_huge_pages` (default `AUTO`) leaves numpy's huge pages on only where THP defrag is `defer` or
 `never`: with them off, numpy's work was 30–65 % slower in a run of the afternoon of 30 Nov (bulk Python 20 → 31–34
-ms, the numpy library case 1.9 → 2.5 s); with defrag `defer` it is back at 29 Nov's numbers. Numbers move by up to 30 %
+ms, the numpy library case 1.9 → 2.5 s; `perf/results/2026-11-30-huge-pages/`); with defrag `defer` it is back at 29 Nov's numbers. Numbers move by up to 30 %
 between days with no code behind them, mostly where a JIT decides (GraalJS's `executeMany` 19.6 → 14.0 ms this time);
 the HNSW search, under a millisecond, went 0.25 → 0.46 ms. Compare columns of the same run, and changes between builds with `perf/regression.py`.
 

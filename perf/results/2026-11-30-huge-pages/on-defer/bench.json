@@ -1,0 +1,1659 @@
+{
+ "schema": 1,
+ "tool": "perf/bench.py",
+ "time": "2026-11-30T16:11:42+0200",
+ "suites": [
+  "calls",
+  "library",
+  "cold",
+  "memory"
+ ],
+ "environment": {
+  "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+  "cpus": 16,
+  "memory_gib": 59.4,
+  "kernel": "7.0.0-44-generic",
+  "os": "Ubuntu 26.04.1 LTS",
+  "governor": "performance",
+  "server_build": "/home/al/projects-m/BUILD-lang-router-release",
+  "server_commit": "587c064a86",
+  "server_args": [
+   "--loose-mle.numpy_huge_pages=ON"
+  ],
+  "server_build_type": "RelWithDebInfo",
+  "mle_build": "/home/al/projects-m/BUILD-mle-release",
+  "mle_commit": "5f6bd7f509",
+  "mle_component_built": "2026-11-30T12:18:43",
+  "mle_build_type": "RelWithDebInfo",
+  "server_version": "26.7.0-1",
+  "languages": "JavaScript,Python,Java,JS,CPython",
+  "graalpy": "GraalPy 25.6.5 (Python 3.13.14), numpy 2.4.4",
+  "cpython": "CPython 3.14.4, numpy 2.4.4",
+  "jvm": "OpenJDK 64-Bit Server VM 25.0.5.1+2-jvmci-25.6-b29",
+  "libnode": "libnode.so.127",
+  "js_lang": true,
+  "router": true,
+  "settings": {
+   "lang_router.language_map": "JS=mle",
+   "mle.cgroup_base": "AUTO",
+   "mle.console": "OFF",
+   "mle.cpython_memory_max": "1073741824",
+   "mle.cpython_pool_size": "2",
+   "mle.dir": "/home/al/projects-m/BUILD-mle-release/perf-bench/plugins-71cfc984/mle",
+   "mle.heap_max": "536870912",
+   "mle.idle_trim_ms": "5000",
+   "mle.interrupt_grace_ms": "1000",
+   "mle.java_home": "",
+   "mle.languages": "JAVASCRIPT,PYTHON,JAVA,JS,CPYTHON",
+   "mle.malloc_mmap_threshold": "4194304",
+   "mle.max_workers": "64",
+   "mle.memory_max": "2147483648",
+   "mle.numpy_huge_pages": "ON",
+   "mle.package_dir": "",
+   "mle.pool_prewarm": "vectors",
+   "mle.pool_size": "2",
+   "mle.spin_us": "50",
+   "mle.sql_call_results_max": "0",
+   "mle.sql_chunk_rows": "1000",
+   "mle.sql_exec_time": "OFF",
+   "mle.sql_result_max": "1073741824",
+   "mle.sql_row_max": "16777216",
+   "mle.sql_statement_cache": "16",
+   "mle.sql_statements_max": "1024",
+   "mle.v8_heap_max": "536870912",
+   "mle.v8_memory_max": "1073741824",
+   "mle.v8_pool_size": "2",
+   "mle.vector_threads": "4",
+   "mle.worker_cache_size": "4",
+   "mle.worker_cache_timeout": "60"
+  },
+  "load_start": 1.38,
+  "load_end": 13.5,
+  "seconds": 506,
+  "quick": false
+ },
+ "results": {
+  "calls.add.sql": {
+   "value": 1.049982,
+   "unit": "us_per_row",
+   "load": 1.57,
+   "best": 1214122,
+   "median": 1220426,
+   "runs": [
+    1220426,
+    1223177,
+    1214122,
+    1217283,
+    1224338
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 164140,
+   "rows": 1000000
+  },
+  "calls.add.js_lang": {
+   "value": 1.15644,
+   "unit": "us_per_row",
+   "load": 1.48,
+   "best": 1322862,
+   "median": 1342909,
+   "runs": [
+    1334458,
+    1322862,
+    1382437,
+    1342909,
+    1374497
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 166422,
+   "rows": 1000000
+  },
+  "calls.add.v8": {
+   "value": 1.312724,
+   "unit": "us_per_row",
+   "load": 1.64,
+   "best": 1476864,
+   "median": 1487213,
+   "runs": [
+    1487213,
+    1533331,
+    1549726,
+    1476864,
+    1482428
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 164140,
+   "rows": 1000000
+  },
+  "calls.add.graaljs": {
+   "value": 1.253723,
+   "unit": "us_per_row",
+   "load": 1.72,
+   "best": 1417863,
+   "median": 1424867,
+   "runs": [
+    1424867,
+    1447903,
+    1419250,
+    1438772,
+    1417863
+   ],
+   "warm": 3,
+   "converged": true,
+   "scan_us": 164140,
+   "rows": 1000000
+  },
+  "calls.add.graalpy": {
+   "value": 1.251311,
+   "unit": "us_per_row",
+   "load": 1.76,
+   "best": 1415451,
+   "median": 1419272,
+   "runs": [
+    1423503,
+    1415451,
+    1419049,
+    1419272,
+    1421784
+   ],
+   "warm": 4,
+   "converged": true,
+   "scan_us": 164140,
+   "rows": 1000000
+  },
+  "calls.add.cpython": {
+   "value": 1.284204,
+   "unit": "us_per_row",
+   "load": 1.87,
+   "best": 1448344,
+   "median": 1453511,
+   "runs": [
+    1448344,
+    1456471,
+    1449707,
+    1454794,
+    1453511
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 164140,
+   "rows": 1000000
+  },
+  "calls.add.java": {
+   "value": 1.192898,
+   "unit": "us_per_row",
+   "load": 1.89,
+   "best": 1357038,
+   "median": 1360360,
+   "runs": [
+    1359331,
+    1370441,
+    1360360,
+    1377933,
+    1357038
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 164140,
+   "rows": 1000000
+  },
+  "calls.levenshtein.sql": {
+   "value": 90.6521,
+   "unit": "us_per_row",
+   "load": 1.78,
+   "best": 1816762,
+   "median": 1828250,
+   "runs": [
+    1816762,
+    1832326,
+    1840784,
+    1828250,
+    1819993
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 3720,
+   "rows": 20000
+  },
+  "calls.levenshtein.js_lang": {
+   "value": 2.149,
+   "unit": "us_per_row",
+   "load": 1.78,
+   "best": 46611,
+   "median": 47133,
+   "runs": [
+    50549,
+    47965,
+    47133,
+    46611,
+    46704
+   ],
+   "warm": 3,
+   "converged": true,
+   "scan_us": 3631,
+   "rows": 20000
+  },
+  "calls.levenshtein.v8": {
+   "value": 2.3433,
+   "unit": "us_per_row",
+   "load": 1.78,
+   "best": 50586,
+   "median": 51669,
+   "runs": [
+    51939,
+    51669,
+    55082,
+    51267,
+    50586
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 3720,
+   "rows": 20000
+  },
+  "calls.levenshtein.graaljs": {
+   "value": 2.4757,
+   "unit": "us_per_row",
+   "load": 1.78,
+   "best": 53234,
+   "median": 53886,
+   "runs": [
+    53234,
+    53245,
+    55101,
+    54682,
+    53886
+   ],
+   "warm": 6,
+   "converged": true,
+   "scan_us": 3720,
+   "rows": 20000
+  },
+  "calls.levenshtein.graalpy": {
+   "value": 2.62775,
+   "unit": "us_per_row",
+   "load": 1.78,
+   "best": 56275,
+   "median": 57120,
+   "runs": [
+    60909,
+    57120,
+    58385,
+    56371,
+    56275
+   ],
+   "warm": 7,
+   "converged": true,
+   "scan_us": 3720,
+   "rows": 20000
+  },
+  "calls.levenshtein.cpython": {
+   "value": 8.85455,
+   "unit": "us_per_row",
+   "load": 1.79,
+   "best": 180811,
+   "median": 187235,
+   "runs": [
+    182826,
+    187235,
+    188012,
+    180811,
+    190068
+   ],
+   "warm": 4,
+   "converged": true,
+   "scan_us": 3720,
+   "rows": 20000
+  },
+  "calls.levenshtein.java": {
+   "value": 1.5497,
+   "unit": "us_per_row",
+   "load": 1.79,
+   "best": 34714,
+   "median": 35019,
+   "runs": [
+    34714,
+    35646,
+    34717,
+    35019,
+    36935
+   ],
+   "warm": 4,
+   "converged": true,
+   "scan_us": 3720,
+   "rows": 20000
+  },
+  "calls.js_math_5m.js_lang": {
+   "value": 213.211,
+   "unit": "ms",
+   "load": 1.79,
+   "best": 213211,
+   "median": 219183,
+   "runs": [
+    219183,
+    215641,
+    221566,
+    213211,
+    224929
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.js_math_5m.v8": {
+   "value": 214.441,
+   "unit": "ms",
+   "load": 1.89,
+   "best": 214441,
+   "median": 222104,
+   "runs": [
+    222104,
+    226306,
+    218905,
+    222110,
+    214441
+   ],
+   "warm": 3,
+   "converged": true
+  },
+  "calls.js_math_5m.graaljs": {
+   "value": 121.896,
+   "unit": "ms",
+   "load": 1.89,
+   "best": 121896,
+   "median": 123165,
+   "runs": [
+    123165,
+    127520,
+    127263,
+    122614,
+    121896
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.js_sort_200k_objects.js_lang": {
+   "value": 52.849,
+   "unit": "ms",
+   "load": 1.89,
+   "best": 52849,
+   "median": 54495,
+   "runs": [
+    59282,
+    54403,
+    54495,
+    52849,
+    54865
+   ],
+   "warm": 2,
+   "converged": true
+  },
+  "calls.js_sort_200k_objects.v8": {
+   "value": 57.013,
+   "unit": "ms",
+   "load": 1.89,
+   "best": 57013,
+   "median": 58961,
+   "runs": [
+    58455,
+    60350,
+    60996,
+    57013,
+    58961
+   ],
+   "warm": 2,
+   "converged": true
+  },
+  "calls.js_sort_200k_objects.graaljs": {
+   "value": 113.049,
+   "unit": "ms",
+   "load": 1.89,
+   "best": 113049,
+   "median": 125444,
+   "runs": [
+    113049,
+    113873,
+    125444,
+    276809,
+    127391
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.js_json_200k.js_lang": {
+   "value": 80.765,
+   "unit": "ms",
+   "load": 2.38,
+   "best": 80765,
+   "median": 82960,
+   "runs": [
+    84801,
+    82960,
+    85720,
+    81510,
+    80765
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.js_json_200k.v8": {
+   "value": 91.311,
+   "unit": "ms",
+   "load": 2.38,
+   "best": 91311,
+   "median": 94055,
+   "runs": [
+    91311,
+    97317,
+    96048,
+    94055,
+    93901
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.js_json_200k.graaljs": {
+   "value": 130.911,
+   "unit": "ms",
+   "load": 2.38,
+   "best": 130911,
+   "median": 135289,
+   "runs": [
+    133232,
+    130911,
+    135620,
+    296886,
+    135289
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.read_100k_rows.sql": {
+   "value": 91.555,
+   "unit": "ms",
+   "load": 2.38,
+   "best": 91555,
+   "median": 94357,
+   "runs": [
+    94357,
+    95927,
+    96737,
+    93644,
+    91555
+   ],
+   "warm": 4,
+   "converged": true
+  },
+  "calls.read_100k_rows.v8": {
+   "value": 27.085,
+   "unit": "ms",
+   "load": 2.38,
+   "best": 27085,
+   "median": 27750,
+   "runs": [
+    28678,
+    27972,
+    27745,
+    27750,
+    27085
+   ],
+   "warm": 3,
+   "converged": true
+  },
+  "calls.read_100k_rows.graaljs": {
+   "value": 25.103,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 25103,
+   "median": 26505,
+   "runs": [
+    28672,
+    28766,
+    26505,
+    25317,
+    25103
+   ],
+   "warm": 4,
+   "converged": true
+  },
+  "calls.read_100k_rows.graalpy": {
+   "value": 26.888,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 26888,
+   "median": 26946,
+   "runs": [
+    29067,
+    26942,
+    26888,
+    26946,
+    28621
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.read_100k_rows.cpython": {
+   "value": 37.866,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 37866,
+   "median": 38735,
+   "runs": [
+    38515,
+    40980,
+    38735,
+    37866,
+    40141
+   ],
+   "warm": 2,
+   "converged": true
+  },
+  "calls.read_100k_rows.java": {
+   "value": 19.65,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 19650,
+   "median": 20113,
+   "runs": [
+    20483,
+    22184,
+    19936,
+    19650,
+    20113
+   ],
+   "warm": 4,
+   "converged": true
+  },
+  "calls.small_statements.v8": {
+   "value": 3.761,
+   "unit": "us_per_stmt",
+   "load": 2.51,
+   "best": 18805,
+   "median": 19430,
+   "runs": [
+    18805,
+    19236,
+    19430,
+    22644,
+    19980
+   ],
+   "warm": 3,
+   "converged": true
+  },
+  "calls.small_statements.graaljs": {
+   "value": 3.8942,
+   "unit": "us_per_stmt",
+   "load": 2.51,
+   "best": 19471,
+   "median": 20602,
+   "runs": [
+    22512,
+    21239,
+    20602,
+    20322,
+    19471
+   ],
+   "warm": 3,
+   "converged": true
+  },
+  "calls.small_statements.graalpy": {
+   "value": 3.8916,
+   "unit": "us_per_stmt",
+   "load": 2.51,
+   "best": 19458,
+   "median": 19663,
+   "runs": [
+    20067,
+    19458,
+    19475,
+    19663,
+    21812
+   ],
+   "warm": 10,
+   "converged": true
+  },
+  "calls.small_statements.cpython": {
+   "value": 5.391,
+   "unit": "us_per_stmt",
+   "load": 2.51,
+   "best": 26955,
+   "median": 26997,
+   "runs": [
+    27097,
+    26981,
+    26955,
+    26997,
+    30002
+   ],
+   "warm": 3,
+   "converged": true
+  },
+  "calls.small_statements.java": {
+   "value": 3.1688,
+   "unit": "us_per_stmt",
+   "load": 2.51,
+   "best": 15844,
+   "median": 16028,
+   "runs": [
+    16799,
+    16112,
+    16028,
+    15844,
+    15909
+   ],
+   "warm": 7,
+   "converged": true
+  },
+  "calls.execute_many_1000.v8": {
+   "value": 13.406,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 13406,
+   "median": 14535,
+   "runs": [
+    13406,
+    16700,
+    14535,
+    16601,
+    13513
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.execute_many_1000.graaljs": {
+   "value": 17.386,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 17386,
+   "median": 19064,
+   "runs": [
+    19064,
+    19405,
+    19556,
+    18212,
+    17386
+   ],
+   "warm": 6,
+   "converged": true
+  },
+  "calls.execute_many_1000.graalpy": {
+   "value": 13.941,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 13941,
+   "median": 16241,
+   "runs": [
+    17396,
+    13941,
+    16241,
+    17283,
+    15526
+   ],
+   "warm": 11,
+   "converged": true
+  },
+  "calls.execute_many_1000.cpython": {
+   "value": 13.642,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 13642,
+   "median": 13848,
+   "runs": [
+    13759,
+    13848,
+    13876,
+    14654,
+    13642
+   ],
+   "warm": 3,
+   "converged": true
+  },
+  "calls.execute_many_1000.java": {
+   "value": 12.553,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 12553,
+   "median": 13244,
+   "runs": [
+    13285,
+    12553,
+    14127,
+    12814,
+    13244
+   ],
+   "warm": 3,
+   "converged": true
+  },
+  "calls.top10_of_100k.sql": {
+   "value": 101.368,
+   "unit": "ms",
+   "load": 2.51,
+   "best": 101368,
+   "median": 103961,
+   "runs": [
+    103961,
+    101368,
+    101474,
+    105671,
+    106925
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.top10_of_100k.hnsw": {
+   "value": 0.229,
+   "unit": "ms",
+   "load": 2.39,
+   "best": 229,
+   "median": 255,
+   "runs": [
+    233,
+    229,
+    255,
+    351,
+    329
+   ],
+   "warm": 8,
+   "converged": true,
+   "recall": 0.5
+  },
+  "calls.top10_of_100k.graalpy": {
+   "value": 282.102,
+   "unit": "ms",
+   "load": 2.39,
+   "best": 282102,
+   "median": 286317,
+   "runs": [
+    286317,
+    284366,
+    290463,
+    282102,
+    292546
+   ],
+   "warm": 4,
+   "converged": true
+  },
+  "calls.top10_of_100k.cpython": {
+   "value": 266.259,
+   "unit": "ms",
+   "load": 2.39,
+   "best": 266259,
+   "median": 269661,
+   "runs": [
+    266259,
+    270965,
+    269057,
+    269661,
+    273464
+   ],
+   "warm": 2,
+   "converged": true
+  },
+  "calls.top10_of_100k.java": {
+   "value": 243.493,
+   "unit": "ms",
+   "load": 2.44,
+   "best": 243493,
+   "median": 244363,
+   "runs": [
+    244081,
+    244363,
+    243493,
+    244586,
+    246721
+   ],
+   "warm": 5,
+   "converged": true
+  },
+  "calls.vector_argument.graalpy": {
+   "value": 4.2574,
+   "unit": "us_per_row",
+   "load": 2.4,
+   "best": 444690,
+   "median": 451028,
+   "runs": [
+    449040,
+    478374,
+    451028,
+    477411,
+    444690
+   ],
+   "warm": 5,
+   "converged": true,
+   "scan_us": 18950,
+   "rows": 100000
+  },
+  "calls.vector_argument.cpython": {
+   "value": 2.56436,
+   "unit": "us_per_row",
+   "load": 2.4,
+   "best": 275386,
+   "median": 280720,
+   "runs": [
+    280720,
+    277607,
+    284012,
+    275386,
+    286244
+   ],
+   "warm": 2,
+   "converged": true,
+   "scan_us": 18950,
+   "rows": 100000
+  },
+  "library.related_10k.library_java": {
+   "value": 213.60000000000002,
+   "unit": "ms",
+   "load": 2.69,
+   "what": "the library from Java",
+   "runs": [
+    {
+     "load_s": 0.1038,
+     "compute_s": 0.2947,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.0157,
+     "compute_s": 0.2149,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.0204,
+     "compute_s": 0.2159,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.0159,
+     "compute_s": 0.2136,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.0172,
+     "compute_s": 0.2136,
+     "check": 500287001,
+     "threads": 4
+    }
+   ],
+   "load_ms": 15.9,
+   "threads": 4
+  },
+  "library.related_10k.library_graaljs": {
+   "value": 213.0,
+   "unit": "ms",
+   "load": 2.69,
+   "what": "the library from JavaScript",
+   "runs": [
+    {
+     "load_s": 0.017,
+     "compute_s": 0.216,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.015,
+     "compute_s": 0.218,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.014,
+     "compute_s": 0.214,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.016,
+     "compute_s": 0.215,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.014,
+     "compute_s": 0.213,
+     "check": 500287001,
+     "threads": 4
+    }
+   ],
+   "load_ms": 14.0,
+   "threads": 4
+  },
+  "library.related_10k.library_graalpy": {
+   "value": 216.81247200001508,
+   "unit": "ms",
+   "load": 2.69,
+   "what": "the library from Python (GraalPy)",
+   "runs": [
+    {
+     "load_s": 0.022746783000002324,
+     "compute_s": 0.22319226100000833,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.014518126000012899,
+     "compute_s": 0.22088944600000104,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.014437514999997347,
+     "compute_s": 0.21681247200001508,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.014788304999996171,
+     "compute_s": 0.21996687899999756,
+     "check": 500287001,
+     "threads": 4
+    },
+    {
+     "load_s": 0.015896940999994058,
+     "compute_s": 0.2169288020000124,
+     "check": 500287001,
+     "threads": 4
+    }
+   ],
+   "load_ms": 14.437514999997347,
+   "threads": 4
+  },
+  "library.related_10k.numpy_graalpy": {
+   "value": 1944.4643509999935,
+   "unit": "ms",
+   "load": 2.59,
+   "what": "numpy in GraalPy (JVM worker)",
+   "runs": [
+    {
+     "load_s": 0.021287887999989152,
+     "compute_s": 2.0088403789999916,
+     "check": 500287001,
+     "threads": ""
+    },
+    {
+     "load_s": 0.01599355300001548,
+     "compute_s": 1.9444643509999935,
+     "check": 500287001,
+     "threads": ""
+    },
+    {
+     "load_s": 0.01587001100000407,
+     "compute_s": 2.0143657490000066,
+     "check": 500287001,
+     "threads": ""
+    },
+    {
+     "load_s": 0.01598921500001893,
+     "compute_s": 2.061032124999997,
+     "check": 500287001,
+     "threads": ""
+    },
+    {
+     "load_s": 0.015727150999993,
+     "compute_s": 2.235615313000011,
+     "check": 500287001,
+     "threads": ""
+    }
+   ],
+   "load_ms": 15.993553000015481,
+   "threads": ""
+  },
+  "library.related_10k.numpy_cpython": {
+   "value": 1903.6785049829632,
+   "unit": "ms",
+   "load": 2.35,
+   "what": "numpy in CPython (CPython worker)",
+   "runs": [
+    {
+     "load_s": 0.014935392013285309,
+     "compute_s": 1.9065482459845953,
+     "check": 500287001,
+     "threads": "1"
+    },
+    {
+     "load_s": 0.01533835002919659,
+     "compute_s": 1.9036785049829632,
+     "check": 500287001,
+     "threads": "1"
+    },
+    {
+     "load_s": 0.01429427502444014,
+     "compute_s": 1.9058853979804553,
+     "check": 500287001,
+     "threads": "1"
+    },
+    {
+     "load_s": 0.014504891005344689,
+     "compute_s": 1.9115612620371394,
+     "check": 500287001,
+     "threads": "1"
+    },
+    {
+     "load_s": 0.014241434982977808,
+     "compute_s": 1.9107409979915246,
+     "check": 500287001,
+     "threads": "1"
+    }
+   ],
+   "load_ms": 15.33835002919659,
+   "threads": "1"
+  },
+  "library.related_10k.library_java_1_thread": {
+   "value": 799.5,
+   "unit": "ms",
+   "load": 2.48,
+   "what": "the library from Java, one thread (mle.vector_threads = 1)",
+   "runs": [
+    {
+     "load_s": 0.0577,
+     "compute_s": 0.8424,
+     "check": 500287001,
+     "threads": 1
+    },
+    {
+     "load_s": 0.0327,
+     "compute_s": 0.8092,
+     "check": 500287001,
+     "threads": 1
+    },
+    {
+     "load_s": 0.025,
+     "compute_s": 0.8046,
+     "check": 500287001,
+     "threads": 1
+    },
+    {
+     "load_s": 0.0333,
+     "compute_s": 0.7995,
+     "check": 500287001,
+     "threads": 1
+    },
+    {
+     "load_s": 0.0278,
+     "compute_s": 0.8052,
+     "check": 500287001,
+     "threads": 1
+    }
+   ],
+   "load_ms": 33.300000000000004,
+   "threads": 1
+  },
+  "cold.no_pool.none": {
+   "value": 5.464484973344952,
+   "unit": "ms",
+   "load": 3.0,
+   "runs": [
+    5.464484973344952,
+    5.29245100915432,
+    5.206729983910918,
+    5.559874000027776,
+    5.121850001160055,
+    5.534866999369115,
+    5.556709016673267
+   ]
+  },
+  "cold.no_pool.js_lang": {
+   "value": 6.301000015810132,
+   "unit": "ms",
+   "load": 3.0,
+   "runs": [
+    5.624866986181587,
+    6.265392992645502,
+    6.301000015810132,
+    6.69992103939876,
+    6.280581001192331,
+    6.369558977894485,
+    6.863808026537299
+   ]
+  },
+  "cold.no_pool.v8": {
+   "value": 28.50655501242727,
+   "unit": "ms",
+   "load": 2.76,
+   "runs": [
+    38.99310197448358,
+    27.575763000641018,
+    28.02344597876072,
+    28.50655501242727,
+    28.73952401569113,
+    28.756464016623795,
+    28.13992596929893
+   ]
+  },
+  "cold.no_pool.graaljs": {
+   "value": 726.936883002054,
+   "unit": "ms",
+   "load": 2.56,
+   "runs": [
+    728.526866005268,
+    726.936883002054,
+    725.5912310210988,
+    715.8343970077112,
+    734.4119530171156,
+    728.3731770003214,
+    714.6061260136776
+   ]
+  },
+  "cold.no_pool.graalpy": {
+   "value": 2131.146494008135,
+   "unit": "ms",
+   "load": 3.02,
+   "runs": [
+    2147.9074109811336,
+    2169.3859579972923,
+    2136.9960230076686,
+    2129.6053630067036,
+    2131.146494008135,
+    2130.374670960009,
+    2122.162653016858
+   ]
+  },
+  "cold.no_pool.graalpy_numpy": {
+   "value": 4183.448116004001,
+   "unit": "ms",
+   "load": 3.39,
+   "runs": [
+    4206.674061017111,
+    4095.5433209892362,
+    4156.199587974697,
+    4183.448116004001,
+    4301.303019979969,
+    4329.171383054927,
+    4148.541804985143
+   ]
+  },
+  "cold.no_pool.java": {
+   "value": 626.1735779698938,
+   "unit": "ms",
+   "load": 3.28,
+   "runs": [
+    628.8178549730219,
+    626.1735779698938,
+    646.3565659942105,
+    641.1288859671913,
+    623.9080639788881,
+    619.8704729904421,
+    616.8092620209791
+   ]
+  },
+  "cold.no_pool.cpython": {
+   "value": 58.75782499788329,
+   "unit": "ms",
+   "load": 3.02,
+   "runs": [
+    58.03584499517456,
+    59.77771297330037,
+    58.30379901453853,
+    57.28959996486083,
+    59.42330602556467,
+    60.17885799519718,
+    58.75782499788329
+   ]
+  },
+  "cold.no_pool.cpython_numpy": {
+   "value": 233.2813689718023,
+   "unit": "ms",
+   "load": 2.78,
+   "runs": [
+    227.76338300900534,
+    233.2813689718023,
+    230.68730701925233,
+    231.59728001337498,
+    237.03290103003383,
+    237.57293802918866,
+    235.91311305062845
+   ]
+  },
+  "cold.pool.v8": {
+   "value": 6.553195009473711,
+   "unit": "ms",
+   "load": 2.5,
+   "runs": [
+    7.03714502742514,
+    6.553195009473711,
+    6.321888999082148,
+    7.016276009380817,
+    6.47337397094816,
+    7.98767403466627,
+    6.1037480481900275
+   ]
+  },
+  "cold.pool.graaljs": {
+   "value": 152.00923196971416,
+   "unit": "ms",
+   "load": 2.3,
+   "runs": [
+    145.57683299062774,
+    155.33023100579157,
+    145.15094103990123,
+    161.68181598186493,
+    148.26914097648114,
+    152.00923196971416,
+    156.46671096328646
+   ]
+  },
+  "cold.pool.graalpy": {
+   "value": 1694.2981610191055,
+   "unit": "ms",
+   "load": 2.36,
+   "runs": [
+    1732.3171099997126,
+    1694.2981610191055,
+    1673.811421962455,
+    1768.0501860450022,
+    1752.819389977958,
+    1693.3712280006148,
+    1683.6805070051923
+   ]
+  },
+  "cold.pool.graalpy_numpy": {
+   "value": 3842.7552770008333,
+   "unit": "ms",
+   "load": 2.82,
+   "runs": [
+    3876.6931740101427,
+    3902.3852729587816,
+    3749.1147670079954,
+    3887.331235979218,
+    3777.552262006793,
+    3842.7552770008333,
+    3642.434905981645
+   ]
+  },
+  "cold.pool.java": {
+   "value": 50.33202504273504,
+   "unit": "ms",
+   "load": 2.75,
+   "runs": [
+    54.37023501144722,
+    49.70652796328068,
+    50.49363902071491,
+    50.142888037953526,
+    52.154664997942746,
+    49.61126699345186,
+    50.33202504273504
+   ]
+  },
+  "cold.pool.cpython": {
+   "value": 15.826137969270349,
+   "unit": "ms",
+   "load": 2.7,
+   "runs": [
+    18.419419007841498,
+    15.597669000271708,
+    15.330485010053962,
+    15.474827028810978,
+    19.532795005943626,
+    15.826137969270349,
+    15.994805959053338
+   ]
+  },
+  "cold.pool.cpython_numpy": {
+   "value": 193.63169197458774,
+   "unit": "ms",
+   "load": 2.28,
+   "runs": [
+    185.8782889903523,
+    199.3977740057744,
+    209.15351598523557,
+    200.71304100565612,
+    188.88098996831104,
+    187.31420097174123,
+    193.63169197458774
+   ]
+  },
+  "memory.mle.one.v8": {
+   "value": 38.185546875,
+   "unit": "MiB_pss_per_worker",
+   "load": 2.1,
+   "pss": [
+    38.185546875
+   ],
+   "rss": [
+    46.5625
+   ],
+   "total_pss": 38.185546875
+  },
+  "memory.mle.eight.v8": {
+   "value": 9.8896484375,
+   "unit": "MiB_pss_per_worker",
+   "load": 1.93,
+   "pss": [
+    9.8046875,
+    9.8193359375,
+    9.8623046875,
+    9.8740234375,
+    9.9052734375,
+    9.95703125,
+    9.978515625,
+    10.0458984375
+   ],
+   "rss": [
+    45.28515625,
+    45.7578125,
+    45.796875,
+    45.8046875,
+    45.82421875,
+    45.95703125,
+    46.32421875,
+    46.5078125
+   ],
+   "total_pss": 79.2470703125
+  },
+  "memory.mle.one.graaljs": {
+   "value": 326.078125,
+   "unit": "MiB_pss_per_worker",
+   "load": 1.78,
+   "pss": [
+    326.078125
+   ],
+   "rss": [
+    340.68359375
+   ],
+   "total_pss": 326.078125
+  },
+  "memory.mle.eight.graaljs": {
+   "value": 209.2744140625,
+   "unit": "MiB_pss_per_worker",
+   "load": 1.95,
+   "pss": [
+    205.6025390625,
+    205.8408203125,
+    208.19921875,
+    208.9775390625,
+    209.5712890625,
+    210.1904296875,
+    210.2666015625,
+    211.072265625
+   ],
+   "rss": [
+    347.49609375,
+    347.58984375,
+    350.30859375,
+    351.0703125,
+    351.68359375,
+    352.1875,
+    352.38671875,
+    353.1875
+   ],
+   "total_pss": 1669.720703125
+  },
+  "memory.mle.one.graalpy": {
+   "value": 577.3134765625,
+   "unit": "MiB_pss_per_worker",
+   "load": 2.2,
+   "pss": [
+    577.3134765625
+   ],
+   "rss": [
+    592.9375
+   ],
+   "total_pss": 577.3134765625
+  },
+  "memory.mle.eight.graalpy": {
+   "value": 425.7421875,
+   "unit": "MiB_pss_per_worker",
+   "load": 7.77,
+   "pss": [
+    394.4853515625,
+    405.2568359375,
+    414.6826171875,
+    423.8388671875,
+    427.6455078125,
+    449.984375,
+    455.08984375,
+    472.966796875
+   ],
+   "rss": [
+    535.05078125,
+    545.90234375,
+    555.421875,
+    564.53125,
+    568.3125,
+    590.86328125,
+    596.0234375,
+    613.65234375
+   ],
+   "total_pss": 3443.9501953125
+  },
+  "memory.mle.one.graalpy_numpy": {
+   "value": 595.4072265625,
+   "unit": "MiB_pss_per_worker",
+   "load": 6.8,
+   "pss": [
+    595.4072265625
+   ],
+   "rss": [
+    611.21484375
+   ],
+   "total_pss": 595.4072265625
+  },
+  "memory.mle.eight.graalpy_numpy": {
+   "value": 480.66552734375,
+   "unit": "MiB_pss_per_worker",
+   "load": 13.72,
+   "pss": [
+    411.8994140625,
+    436.8740234375,
+    475.837890625,
+    477.1806640625,
+    484.150390625,
+    518.3837890625,
+    519.6416015625,
+    549.814453125
+   ],
+   "rss": [
+    556.82421875,
+    581.94140625,
+    620.83984375,
+    622.25,
+    629.125,
+    663.30078125,
+    664.63671875,
+    694.671875
+   ],
+   "total_pss": 3873.7822265625
+  },
+  "memory.mle.one.java": {
+   "value": 277.2431640625,
+   "unit": "MiB_pss_per_worker",
+   "load": 13.72,
+   "pss": [
+    277.2431640625
+   ],
+   "rss": [
+    281.59375
+   ],
+   "total_pss": 277.2431640625
+  },
+  "memory.mle.eight.java": {
+   "value": 142.4931640625,
+   "unit": "MiB_pss_per_worker",
+   "load": 11.85,
+   "pss": [
+    138.4169921875,
+    140.9697265625,
+    141.251953125,
+    141.2802734375,
+    143.7060546875,
+    143.720703125,
+    144.6328125,
+    146.28125
+   ],
+   "rss": [
+    272.96484375,
+    275.44140625,
+    275.59375,
+    275.83203125,
+    278.2421875,
+    278.26953125,
+    279.19140625,
+    280.83203125
+   ],
+   "total_pss": 1140.259765625
+  },
+  "memory.mle.one.cpython": {
+   "value": 16.18359375,
+   "unit": "MiB_pss_per_worker",
+   "load": 11.85,
+   "pss": [
+    16.18359375
+   ],
+   "rss": [
+    20.6328125
+   ],
+   "total_pss": 16.18359375
+  },
+  "memory.mle.eight.cpython": {
+   "value": 10.82421875,
+   "unit": "MiB_pss_per_worker",
+   "load": 10.98,
+   "pss": [
+    10.818359375,
+    10.8193359375,
+    10.8212890625,
+    10.82421875,
+    10.82421875,
+    10.8271484375,
+    10.8330078125,
+    10.84375
+   ],
+   "rss": [
+    20.57421875,
+    20.578125,
+    20.58203125,
+    20.59375,
+    20.59765625,
+    20.61328125,
+    20.6328125,
+    20.6328125
+   ],
+   "total_pss": 86.611328125
+  },
+  "memory.mle.one.cpython_numpy": {
+   "value": 31.412109375,
+   "unit": "MiB_pss_per_worker",
+   "load": 10.1,
+   "pss": [
+    31.412109375
+   ],
+   "rss": [
+    35.8671875
+   ],
+   "total_pss": 31.412109375
+  },
+  "memory.mle.eight.cpython_numpy": {
+   "value": 21.70751953125,
+   "unit": "MiB_pss_per_worker",
+   "load": 10.1,
+   "pss": [
+    21.6923828125,
+    21.6982421875,
+    21.69921875,
+    21.7021484375,
+    21.712890625,
+    21.7177734375,
+    21.71875,
+    21.7333984375
+   ],
+   "rss": [
+    35.83984375,
+    35.84765625,
+    35.88671875,
+    35.90234375,
+    35.921875,
+    35.92578125,
+    35.9296875,
+    35.94921875
+   ],
+   "total_pss": 173.6748046875
+  },
+  "memory.mle.eight.js_lang": {
+   "value": 0.51025390625,
+   "unit": "MiB_pss_per_session_in_mysqld",
+   "load": 9.29,
+   "mysqld_before": 2902.388671875,
+   "mysqld_after": 2906.470703125
+  },
+  "memory.aot_relocated.one.graaljs": {
+   "value": 340.9619140625,
+   "unit": "MiB_pss_per_worker",
+   "load": 8.67,
+   "pss": [
+    340.9619140625
+   ],
+   "rss": [
+    355.5546875
+   ],
+   "total_pss": 340.9619140625
+  },
+  "memory.aot_relocated.eight.graaljs": {
+   "value": 277.21435546875,
+   "unit": "MiB_pss_per_worker",
+   "load": 7.42,
+   "pss": [
+    268.7265625,
+    274.107421875,
+    274.6044921875,
+    276.7353515625,
+    277.693359375,
+    280.5185546875,
+    281.2919921875,
+    281.9755859375
+   ],
+   "rss": [
+    351.234375,
+    356.2578125,
+    356.984375,
+    359.1875,
+    360.14453125,
+    362.95703125,
+    363.68359375,
+    364.3984375
+   ],
+   "total_pss": 2215.6533203125
+  },
+  "memory.aot_relocated.one.graalpy_numpy": {
+   "value": 584.9892578125,
+   "unit": "MiB_pss_per_worker",
+   "load": 7.23,
+   "pss": [
+    584.9892578125
+   ],
+   "rss": [
+    600.859375
+   ],
+   "total_pss": 584.9892578125
+  },
+  "memory.aot_relocated.eight.graalpy_numpy": {
+   "value": 563.7236328125,
+   "unit": "MiB_pss_per_worker",
+   "load": 15.96,
+   "pss": [
+    523.2236328125,
+    529.0283203125,
+    555.083984375,
+    558.4658203125,
+    568.9814453125,
+    577.1064453125,
+    590.619140625,
+    620.62890625
+   ],
+   "rss": [
+    612.85546875,
+    618.55078125,
+    644.68359375,
+    647.98828125,
+    658.74609375,
+    666.97265625,
+    680.29296875,
+    710.2890625
+   ],
+   "total_pss": 4523.1376953125
+  }
+ }
+}
