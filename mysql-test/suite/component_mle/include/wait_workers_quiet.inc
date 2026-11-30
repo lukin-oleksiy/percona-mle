@@ -2,16 +2,26 @@
 # 10 % of a CPU for three half-second samples in a row: what they do between requests (the vector
 # helper's warm-up, mle.pool_prewarm=vectors, and the JIT after it) is over. A fixed sleep was too
 # short for the warm-up under parallel load in a debug build. At most 120 s, then the test fails.
---let $mle_quiet_pid_file = `SELECT @@pid_file`
---let MLE_QUIET_PID_FILE = $mle_quiet_pid_file
+# This server is the process whose working directory is its datadir (mysqld changes into it; the pid
+# file was once found empty while it was read).
+--let $mle_quiet_datadir = `SELECT @@datadir`
+--let QUIET_DATADIR_FOR_PERL = $mle_quiet_datadir
 --perl
 use strict;
 use warnings;
+use Cwd qw(realpath);
 use Time::HiRes qw(sleep);
-open(my $f, '<', $ENV{MLE_QUIET_PID_FILE}) or die "cannot read $ENV{MLE_QUIET_PID_FILE}: $!";
-my $mysqld = <$f>;
-close($f);
-chomp($mysqld);
+my $datadir = realpath($ENV{QUIET_DATADIR_FOR_PERL}) or die "no datadir $ENV{QUIET_DATADIR_FOR_PERL}\n";
+my $mysqld;
+for my $dir (glob('/proc/[0-9]*')) {
+  my $cwd = readlink("$dir/cwd");
+  next unless defined $cwd && $cwd eq $datadir;
+  open(my $s, '<', "$dir/comm") or next;
+  my $comm = <$s>;
+  close($s);
+  if (defined $comm && $comm =~ /^mysqld/) { ($mysqld) = $dir =~ /(\d+)$/; last; }
+}
+die "no mysqld runs in $datadir\n" unless defined $mysqld;
 # The CPU time (clock ticks) of the mle_worker processes below mysqld.
 sub workers_cpu {
   my (%parent, %name, %cpu);
