@@ -10,6 +10,10 @@ experimental implementation (internal wire versions 1 to 3) and then
 corrected; it differs from that code in layout and in rules. The
 differences are tracked in `protocol-review.md`, next to this document.
 
+1.0 amended 30 Nov 2026, before any release: §3.1 `stats` grew from 32
+to 48 bytes; `gc_count` at 16 became `young_gcs`, and `full_gcs` (32) and
+`idle_gcs` (40) were added. The version number stays `0x00010000`.
+
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in
 RFC 2119.
 
@@ -275,6 +279,7 @@ All integers are little-endian. The region is `4096 + arena_size` bytes: a
 | 256 | 4 | `h_sleep` | host | 1 while the host sleeps or is about to sleep |
 | 320 | 64 | reserved | — | 0 |
 | 384 | 48 | `stats` | worker, at any time | worker statistics (§3.1) |
+| 432 | 16 | reserved | — | 0 |
 | 448 | 3648 | reserved | — | 0 |
 | 4096 | `arena_size` | arena | the side whose turn it is | message bytes |
 
@@ -303,8 +308,9 @@ flowchart TB
     HS["<b>256</b> h_sleep, 4 bytes"]
     R5["<b>320</b> reserved, 64 bytes"]
     ST["<b>384</b> stats, 48 bytes, §3.1<br/>heap_used, heap_max, young_gcs,<br/>state, full_gcs, idle_gcs"]
+    R6["<b>432</b> reserved, 16 bytes"]
     RS["<b>448</b> reserved, 3648 bytes"]
-    L0 ~~~ HL ~~~ WL ~~~ WS ~~~ HS ~~~ R5 ~~~ ST ~~~ RS
+    L0 ~~~ HL ~~~ WL ~~~ WS ~~~ HS ~~~ R5 ~~~ ST ~~~ R6 ~~~ RS
   end
   AR["<b>4096</b> arena<br/>arena_size bytes<br/>written by the side<br/>whose turn it is"]
   RS ~~~ AR
@@ -317,7 +323,7 @@ flowchart TB
   classDef arena fill:#fef3c7,stroke:#b45309,color:#000
   class HL,HS host
   class WL,WS,ST worker
-  class L0,R5,RS,LN fixed
+  class L0,R5,R6,RS,LN fixed
   class AR arena
 ```
 
@@ -344,7 +350,7 @@ counted. A worker that forces no collections of a kind leaves its count 0.
 The worker writes the statistics whenever it likes, without
 synchronization. They are for reporting only: the host copies them in one
 read, replaces impossible values (`heap_used > heap_max` when `heap_max`
-is not 0, an unknown `state`) and MUST NOT base any decision on them. A
+is not 0, a count above 2^32, an unknown `state`) and MUST NOT base any decision on them. A
 worker SHOULD NOT write them on every request: each write costs both
 sides a cache line. It writes them when they have changed enough to
 matter (for example after a full collection), and when it becomes ready
@@ -2402,11 +2408,11 @@ C library's local time, caches them alike and applies §7.2's rules for
 repeated and skipped hours itself. The host reads the session's current
 zone only when it converts a TIMESTAMP, and compares it with the cached
 one by identity, not by name. The host uses the system's zone data: its
-compiled zone files (TZif, RFC 8536, in /usr/share/zoneinfo), which
-glibc reads and from which `mysql_tzinfo_to_sql` loads the server's time
-zone tables (not a parser of the zone data's source form, such as
-libstdc++'s, which differed from the compiled files for some zones);
-where the server's time zone tables differ from it, values near the
+compiled zone files (TZif, RFC 8536, in `$TZDIR` when it is an absolute
+path, else in /usr/share/zoneinfo), which glibc reads and from which
+`mysql_tzinfo_to_sql` loads the server's time zone tables (not a
+parser of the zone data's source form, such as libstdc++'s, which
+differed from the compiled files for some zones); where the server's time zone tables differ from it, values near the
 transitions that differ are converted differently from the server's own
 conversions.
 

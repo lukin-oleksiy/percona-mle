@@ -38,7 +38,7 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 | Directory | What |
 |---|---|
 | `component/` | `component_mle`, the part inside mysqld: the language service (routines, libraries), sessions and their workers, SQL from routines, the UDFs (`mle_eval`, `mle_session_state`, ...), the `mle.*` system variables and `mle_*` status variables, accounts and time zones |
-| `host/` | `mle_host`, the host library linked into the component (also the tests and the harness): the host side of the host–worker protocol (`worker.cc`), its codec, the client of the launcher and the launcher's own protocol, the default set-up of each worker class (`defaults.cc`) |
+| `host/` | `mle_host`, the host library linked into the component (also the tests and the harness): the host side of the host–worker protocol (`worker.cc`), its codec, the client of the launcher and the launcher's own protocol, the default set-up of each worker class (`defaults.cc`), the reader of the compiled zone files (`tzif.cc`) |
 | `include/mle/` | the host library's headers: the protocol's constants (`protocol.h`), messages and values, workers, the launcher, the installed layout |
 | `launcher/` | `mle_launcher`, the process that starts every worker: mailbox and socket per worker, warm pools, clone, Landlock, rlimits, the cgroup leaf with its limits (`cgroup.cc`), exits and OOM kills reported to mysqld |
 | `worker/` | the workers. Its own files build the JVM worker's Java part (Maven, `pom.xml`): `mle-worker.jar`, the AOT cache, the GraalPy venv with numpy (`python/pom.xml`) |
@@ -49,7 +49,7 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 | `worker/common/` | C++ shared by the native workers (CPython, V8): the mailbox, the wire reader and writer, the statements of §10.1, the RESULT writer |
 | `tools/` | `mle_package` (the DBA's tool for npm, PyPI and Maven packages), `mle_aot_cache` (makes the AOT cache at install) |
 | `harness/` | `mle_harness`, a command-line driver for workers without mysqld (development: start-up, calls, memory) |
-| `unittest/` | GoogleTest tests (13 binaries with all workers built: codec, launcher, protocol, conformance of all workers, failures, each worker kind), `mle_test_worker` (a scripted worker for protocol tests), `mle_proto_scripts` |
+| `unittest/` | GoogleTest tests (14 binaries with all workers built: codec, launcher, protocol, conformance of all workers, failures, each worker kind, the zone files' reader), `mle_test_worker` (a scripted worker for protocol tests), `mle_proto_scripts` |
 | `mysql-test/suite/component_mle/` | the MTR suite: `t/` and `r/`; `include/` (requirements, and the scripts that run JavaScript tests on V8 and Python tests on CPython); `std_data/` (a package directory) |
 | `docs/` | `protocol.md`: the host–worker protocol, specification 1.0; `protocol-review.md`: its reviews, the differences from the code before it, the measurements; `limits.md`: known limits; `prewarming.md`: pools, pre-warming and worker reuse, for administrators |
 | `perf/` | `regression.py` (two builds side by side), `bench.py` (every runtime of one build), `mle_perf.py` (what they share), their SQL; `e2e/`: against the same logic in an application over a network; `results/`: published runs (JSON) |
@@ -127,20 +127,21 @@ and for the median run of a round, and slower in all rounds but one.
 ## Performance
 
 Absolute numbers of one build, every runtime (about 10 minutes), and an application against the same logic in a
-stored procedure (about 8 minutes); `perf/README.md` and `perf/e2e/README.md` say what each case does:
+stored procedure (8 to 10 minutes); `perf/README.md` and `perf/e2e/README.md` say what each case does:
 
     perf/bench.py --server <release server build> --mle ../BUILD-mle-release --wait-quiet --json bench.json
     perf/e2e/e2e.py --server <release server build> --mle ../BUILD-mle-release --wait-quiet --json e2e.json
 
 **The run below:** 30 Nov 2026, after a fresh boot with the machine otherwise idle, full runs (not `--quick`), one run
 of each tool; the JSON with every measurement is in `perf/results/2026-11-30/`. A developer laptop, not a dedicated
-machine: HP ZBook Power G10 A, AMD Ryzen 9 7940HS (8 cores, 16 threads), 64 GB, Ubuntu 26.04.1, kernel 7.0, CPU governor `performance`, transparent huge pages
-`madvise` with defrag `defer` (advised for numpy-heavy work: `mle.numpy_huge_pages` in the user guide's
-configuration page). Release builds (RelWithDebInfo): MLE `84bec41`, Percona Server 26.7.0 with js_lang and the
-language router. GraalVM CE 25.6.5.1 (JDK 25.0.5.1), GraalPy 25.6.5 (Python 3.13), CPython 3.14.4, numpy 2.4.4, libnode
-127. MLE defaults, except `mle.heap_max` 2 GB and `mle.memory_max` 4 GB in the end-to-end run. bench.py times
-statements in the server and reports the best of 5 runs after a warm-up; lower is better everywhere except requests
-per second.
+machine: HP ZBook Power G10 A, AMD Ryzen 9 7940HS (8 cores, 16 threads), 64 GB, Ubuntu 26.04.1, kernel 7.0, CPU
+governor `performance`, transparent huge pages `madvise` with defrag `defer` (advised for numpy-heavy work: with
+`mle.numpy_huge_pages` `AUTO`, the default, numpy's huge pages are on only where THP defrag is `defer` or `never`).
+Release builds (RelWithDebInfo): MLE `84bec41`, Percona Server 26.7.0 with js_lang and the language router. GraalVM CE
+25.6.5.1 (JDK 25.0.5.1), GraalPy 25.6.5 (Python 3.13), CPython 3.14.4, numpy 2.4.4, libnode 127. MLE defaults, except
+`mle.sql_result_max` 1 GB in both runs, and `mle.heap_max` 2 GB and `mle.memory_max` 4 GB in the end-to-end run.
+bench.py times statements in the server and reports the best of 5 runs after a warm-up; lower is better everywhere
+except requests per second.
 
 Against GraalVM 25.5.5 (the code before the update, `perf/regression.py` on the same machine): no case slower;
 Python routines with DECIMAL values 13–36 % faster.
@@ -322,7 +323,7 @@ Packages (`cpack -G DEB` or `cpack -G RPM` in the build directory; the server mu
 | `percona-mle-python` | `MlePython` | GraalPy for the JVM build | percona-mle, python-runtime |
 | `percona-mle-cpython` | `MleCPython` | the CPython worker, its Python code and numpy (`-DMLE_CPYTHON=ON`) | common, the distribution's libpython3.x |
 | `percona-mle-v8` | `MleV8` | the V8 worker (`-DMLE_V8=ON`): `LANGUAGE JS` on the distribution's libnode | common, libnode (DEB: `libnode127`; RPM: `nodejs-libs`, `nodejs-full-i18n`) |
-| `percona-mle-tools` | `MleTools` | `mle_package` (third-party npm, PyPI, Maven packages; `install cpython ...` for the CPython worker) | common, python3 (recommends nodejs, npm, maven; DEB: python3.X-venv) |
+| `percona-mle-tools` | `MleTools` | `mle_package` (third-party npm, PyPI, Maven packages; `install cpython ...` for the CPython worker) | common, python3 (recommends nodejs, npm, maven; suggests them in an RPM built with CMake 3.31, whose CPack cannot write Recommends; DEB: python3.X-venv) |
 | `percona-mle-selinux` | `MleSelinux` | the SELinux policy module (RPM only; `-DMLE_SELINUX=ON`, the default with selinux-policy-devel) | pulled by common where SELinux policy is installed |
 
 `-DMLE_DEBUG_BUILD_DIR=<a Debug build of percona-mle>` adds the debug server's variants to `percona-mle-common`

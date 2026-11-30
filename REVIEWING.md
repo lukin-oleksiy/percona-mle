@@ -113,7 +113,7 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 
 | | |
 |---|---|
-| Files | `include/mle/protocol.h` (constants, layouts), `include/mle/codec.h` + `host/codec.cc` (bodies), `include/mle/worker.h` + `host/worker.cc` (turns, requests, SQL serving, failures), `include/mle/launcher.h` + `host/launcher.cc`, `host/launcher_protocol.cc` (mysqld's client of the launcher: socket messages, the descriptors it passes) |
+| Files | `include/mle/protocol.h` (constants, layouts), `include/mle/codec.h` + `host/codec.cc` (bodies), `include/mle/worker.h` + `host/worker.cc` (turns, requests, SQL serving, failures), `include/mle/launcher.h` + `host/launcher.cc`, `host/launcher_protocol.cc` (mysqld's client of the launcher: socket messages, the descriptors it passes); the zone files' reader `include/mle/tzif.hpp` + `host/tzif.cc` is reviewed with time zones in §4.3 |
 | Spec | §3–§5, §7–§9, §12, §13 |
 | Look for | decoding of worker messages as hostile input (lengths, counts, nesting, UTF-8); turn and memory ordering (§4.2: a sequentially consistent post and sleep-flag handshake, acquire on discovery); chunk reassembly and size limits; every failure path ends the worker, never mysqld; what happens to the session when a worker dies mid-call |
 | Tests | `unittest/codec-t.cc`, `codec_fuzz-t.cc`, `worker_protocol-t.cc` (scripted bad workers: `mle_test_worker.cc`, `proto_scripts.cc`), `worker_failures-t.cc`; MTR `test_worker_violations` |
@@ -131,10 +131,10 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 
 | | |
 |---|---|
-| Files | `component/component.cc` (services, install), `session.h/.cc` (workers per principal, execute, KILL, console), `routine.h/.cc` (arguments and results), `sql.h/.cc` (SQL from routines, 2,000 lines), `engine.h/.cc` (launcher, generations), `settings.cc`, `status.cc`, `udfs.cc`, `accounts.hpp/.cc`, `time_zone.hpp/.cc` |
+| Files | `component/component.cc` (services, install), `session.h/.cc` (workers per principal, execute, KILL, console), `routine.h/.cc` (arguments and results), `sql.h/.cc` (SQL from routines, 2,000 lines), `engine.h/.cc` (launcher, generations), `settings.cc`, `status.cc`, `udfs.cc`, `accounts.hpp/.cc`, `time_zone.hpp/.cc` with the compiled zone files' reader `include/mle/tzif.hpp` + `host/tzif.cc` (TZif, Appendix A; also used by the V8 worker, `worker/v8/values.cc`) |
 | Spec | §1 (principals), §9, §10, §11.1–§11.3, Appendix A |
 | Look for | privileges: SQL runs with the routine's security context (definer or invoker); the per-language CREATE privilege (`check_create_privilege`); a worker serves one principal (§1: the routine's owner and the account its SQL runs as) and is retired when one of them is dropped or renamed (`accounts.hpp`); locking between sessions and the engine (`engine.cc`); memory the host holds for a routine's SQL (§10.7, `SqlBudget`); errors and warnings reaching the client; everything a nested call (a routine calling a routine) can change under its caller; replication and the binary log of SQL from routines; the language router and js_lang side by side (the V8 worker shares `CREATE_JS_ROUTINE` with js_lang) |
-| Tests | MTR suite (`mysql-test/suite/component_mle/t/`): `sql_*` (`sql_rpl`: replication), `router`, `accounts_change`, `review_isolation`, `session_state`, `options_replace`, `worker_reuse`, `install_errors`; gtests `accounts-t`, `time_zone-t` |
+| Tests | MTR suite (`mysql-test/suite/component_mle/t/`): `sql_*` (`sql_rpl`: replication), `router`, `accounts_change`, `review_isolation`, `session_state`, `options_replace`, `worker_reuse`, `install_errors`; gtests `accounts-t`, `time_zone-t`, `tzif-t` |
 
 ### 4.4 The JVM worker (Java)
 

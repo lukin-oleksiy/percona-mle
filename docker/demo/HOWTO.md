@@ -4,7 +4,7 @@ Five demos of Percona Server with MLE, each a short SQL session in one Docker co
 
 | | Demo | What it shows |
 |---|---|---|
-| 1 | One function on every worker | the same function in Python (GraalPy, CPython), JavaScript (GraalJS, V8) and Java gives the same answers, 10 to 60 times faster than the SQL stored function |
+| 1 | One function on every worker | the same function in Python (GraalPy, CPython), JavaScript (GraalJS, V8) and Java gives the same answers, many times faster than the SQL stored function |
 | 2 | Polyglot on the JVM worker | Python, Java and JavaScript in one runtime borrow each other's libraries; one `CALL` runs all three |
 | 3 | Vectors and the built-in library | numpy on both Python workers returns SQL's exact nearest ids; MLE's vector library does what SQL has no syntax for |
 | 4 | Errors at CREATE and at run time | compile errors stop at `CREATE`; a run-time error names the routine, the line and the function, on every worker |
@@ -22,8 +22,8 @@ demos themselves.
 ## 2. Get the image
 
 From release builds of Percona Server with the language router and of percona-mle against it (`../README.md`,
-"Build"; best with `-DMLE_BUILD_JDK=ON`, `-DMLE_CPYTHON=ON` and `-DMLE_V8=ON`: all five demos use the three worker
-kinds):
+"Build"; best with `-DMLE_BUILD_JDK=ON`, `-DMLE_CPYTHON=ON` and `-DMLE_V8=ON`, which all five demos need together:
+demos 1, 4 and 5 use the three worker kinds, demo 2 the JVM worker only, demo 3 the JVM and CPython workers):
 
     docker/demo/demo.sh build ../BUILD-server-release ../BUILD-mle-release
 
@@ -79,15 +79,19 @@ once; demo 5's second session is then not shown).
 
 ## 6. Timings
 
-The demos print the client's times. They are a single laptop's, not benchmarks (`perf/` measures). Two things move
-them:
+The demos print the client's times: those of this container on this host. They are not MLE's performance figures:
+those are measured with `perf/` on release builds running on the host itself, not in a container (`../../README.md`,
+"Performance"). A container adds Docker's seccomp profile and, unprivileged, no per-worker cgroups; and the host is
+usually busy with other things. Compare times within a demo (SQL against a worker, one worker against another), not
+with the published figures. What moves them:
 
 - **The first call of a worker kind** in a new session starts a worker (GraalPy with numpy: several seconds). Demo 1
   warms its functions up (a hidden step), as a running application would be warm.
 - **numpy and huge pages:** `mle.numpy_huge_pages = AUTO` gives numpy transparent huge pages only where the host's
-  THP defrag is `defer` or `never` (the user guide's configuration page says why). The container sees the host's
-  setting. With `madvise` (the usual default) numpy works about a third slower: demo 3's numpy steps take longer.
-  `demo.sh start` and `check` say so. To show the faster numbers, for the time of the demo:
+  THP defrag is `defer` or `never` (with defrag `madvise` a page fault in a fresh numpy array can wait for memory
+  compaction). A container shares the host's kernel and its setting. With `madvise` (the usual default) numpy works
+  noticeably slower (on the host: `../../README.md`, "Performance"): demo 3's numpy steps take longer. `demo.sh start`
+  and `check` say so. For numpy with huge pages, for the time of the demo:
 
       cat /sys/kernel/mm/transparent_hugepage/defrag           # note the setting in []
       echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
@@ -105,7 +109,7 @@ them:
 | `LANGUAGE CPYTHON` or `LANGUAGE JS` fails at `CREATE` | `demo.sh status` lists the languages: without `CPYTHON` or `JS` the image lacks that worker kind; build it with `-DMLE_CPYTHON=ON -DMLE_V8=ON` |
 | a worker killed for memory outside demo 5 | more memory for the container: `MLE_MEMORY=12g demo.sh reset` |
 | port 3310 in use | `MLE_PORT=3320 demo.sh reset` |
-| different numbers in demo 3 than in the talk | section 6 |
+| different times than in a recording or the talk | section 6 |
 
 Demo 5 kills workers on purpose; its error log lines ("Component mle reported") are expected.
 

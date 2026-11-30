@@ -69,7 +69,7 @@ perf/e2e/e2e.py --server ../BUILD-release --mle ../BUILD-mle-release --json e2e.
 
 The first run makes the data directory (a few minutes) in `<work>` (default `<MLE build>/perf-e2e`);
 later runs reuse it while `setup.sql` and `client/Rerank.java` stay the same (otherwise delete
-`<work>/data` and `<work>/setup.sha1`). The full run takes about 8 minutes on a 16-CPU laptop
+`<work>/data` and `<work>/setup.sha1`). The full run takes 8 to 10 minutes on a 16-CPU laptop
 (`--wait-quiet` waits for a load average below 1.5 before the measurements); `--quick` (fewer requests
 and less warm-up, for checking the tool) ~5. `--cases chatty,wb200` or `--only 'python\.(app|cpython)'`
 measure a part; `--no-concurrency` one client only; `--timeout` (900) is the seconds a measurement may

@@ -44,8 +44,8 @@ die() { echo "demo.sh: $*" >&2; exit 1; }
 usage() { sed -n '/^# The MLE demos/,/^set -eu/p' "$0" | sed -e '$d' -e 's/^# \{0,1\}//'; }
 command -v docker >/dev/null 2>&1 || die "docker is not installed"
 
-# numpy's huge pages (mle.numpy_huge_pages = AUTO) follow the host's THP defrag setting; the deck's numbers
-# were measured with "defer". Only a note: the demos work either way, numpy is about a third slower without.
+# numpy's huge pages (mle.numpy_huge_pages = AUTO) follow the THP defrag setting of the host, whose kernel the
+# container shares. Only a note: the demos work either way, numpy is about a third slower without.
 thp_note() {
   f=/sys/kernel/mm/transparent_hugepage/defrag
   [ -r $f ] || return 0
