@@ -364,8 +364,10 @@ final class Mailbox {
   void stats(int state, long heapUsed, long heapMax) {
     region.set(ValueLayout.JAVA_LONG, Wire.OFF_STATS + Wire.STATS_HEAP_USED, heapUsed);
     region.set(ValueLayout.JAVA_LONG, Wire.OFF_STATS + Wire.STATS_HEAP_MAX, heapMax == Long.MAX_VALUE ? 0 : heapMax);
-    region.set(ValueLayout.JAVA_LONG, Wire.OFF_STATS + Wire.STATS_GC_COUNT, MemoryWatch.gcs());
+    region.set(ValueLayout.JAVA_LONG, Wire.OFF_STATS + Wire.STATS_YOUNG_GCS, MemoryWatch.youngGcs());
     region.set(ValueLayout.JAVA_INT, Wire.OFF_STATS + Wire.STATS_STATE, state);
+    region.set(ValueLayout.JAVA_LONG, Wire.OFF_STATS + Wire.STATS_FULL_GCS, MemoryWatch.fullGcs());
+    region.set(ValueLayout.JAVA_LONG, Wire.OFF_STATS + Wire.STATS_IDLE_GCS, MemoryWatch.idleGcs());
   }
 
   void stats(int state) {

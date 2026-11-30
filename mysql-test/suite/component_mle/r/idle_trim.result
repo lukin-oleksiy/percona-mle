@@ -2,9 +2,11 @@
 # component_mle: mle.idle_trim_ms (exp note 68 §8). A JVM worker with
 # Python set up, idle in its session for that long after a top-level
 # request, gives memory back: a full GC and malloc_trim, once per idle
-# period, counted in mle_worker_memory_gcs when the session releases the
+# period, counted in mle_worker_idle_gcs when the session releases the
 # worker. A worker without Python (Java, JavaScript) is not trimmed: it
-# gave nothing back.
+# gave nothing back. The count also has the full GC every JVM worker
+# makes once after starting (1 below); pool workers here warm up no
+# vectors, whose GC would come or not depending on timing.
 #
 INSTALL COMPONENT "file://component_mle";
 GRANT CREATE_PYTHON_ROUTINE, CREATE_JAVA_ROUTINE ON *.* TO root@localhost;
@@ -23,6 +25,7 @@ SET GLOBAL mle.worker_cache_size = 0;
 #
 # Java only (no Python in the worker): idle periods, no trim.
 #
+SET GLOBAL mle.pool_prewarm = 'none';
 SELECT java_one() AS one;
 one
 1
@@ -40,7 +43,7 @@ java-only trims: 0
 # Python (started in the pool worker, so that the call itself grows no
 # memory and the memory watcher forces nothing): one trim per idle period.
 #
-SET GLOBAL mle.pool_prewarm = 'python,vectors';
+SET GLOBAL mle.pool_prewarm = 'python';
 SELECT py_one() AS one;
 one
 1

@@ -18,7 +18,6 @@ RESULT says. The request loop, the requests being served and the SQL statements'
 (_mlewire, module.cc); SQL round trips serve nested requests meanwhile, through handle() again."""
 
 import ast
-import gc
 import io
 import os
 import re
@@ -361,7 +360,7 @@ class Dispatcher:
         Console.take(self.console.out)
         Console.take(self.console.err)
         _restore_process_state()
-        gc.collect()
+        _mlewire.collect()  # gc.collect(), counted (§3.1 idle_gcs)
         _mlewire.trim()  # malloc'ed memory back to the system (§9.7; MVP review CPY-11)
         # Guest threads left running: the worker cannot be reused safely.
         if threading.active_count() > 1:
@@ -792,6 +791,6 @@ def start():
     _ban_threads()
     if os.environ.get('MLE_PREWARM_NUMPY') == '1':
         import numpy  # noqa: F401
-    gc.collect()
+    _mlewire.collect()  # gc.collect(), counted (§3.1 idle_gcs)
     d.info = 'class %s, ready in %d ms' % (os.environ.get('MLE_CLASS', 'cpython'), (time.monotonic() - t0) * 1000)
     return d

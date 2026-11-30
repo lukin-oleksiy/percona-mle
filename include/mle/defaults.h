@@ -101,6 +101,9 @@ struct JvmClassOptions {
       freed large blocks (numpy arrays) go back to the system at once (exp
       note 45); 0: glibc's adaptive default. */
   uint64_t malloc_mmap_threshold = 0;
+  /** numpy asks for transparent huge pages for large arrays
+      (NUMPY_MADVISE_HUGEPAGE; mle.numpy_huge_pages, exp note 77). */
+  bool numpy_huge_pages = false;
   /** Threads of the vector helper (com.percona.mle.api.Vectors, exp note
       33): at most this many per call, never more than the CPUs. */
   uint32_t vector_threads = 4;

@@ -301,6 +301,7 @@ final class Dispatcher {
       if (gcWhenIdle) {
         gcWhenIdle = false;
         if (!mb.awaitPending(IDLE_GC_NS)) {
+          MemoryWatch.idleGc();
           System.gc();
           Native.mallocTrim();
         }
@@ -309,7 +310,7 @@ final class Dispatcher {
       } else if (trimWhenIdle && IDLE_TRIM_NS > 0 && polyglot.pythonStarted()) {
         trimWhenIdle = false;
         if (!mb.awaitMessage(IDLE_TRIM_NS)) {
-          MemoryWatch.forcedGc();
+          MemoryWatch.idleGc();
           System.gc();
           Native.mallocTrim();
           mb.stats(Wire.STATE_IDLE);

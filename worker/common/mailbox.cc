@@ -412,13 +412,16 @@ bool Mailbox::pending() { return g_hdr->host.word.load(std::memory_order_acquire
 
 void Mailbox::taint() { g_tainted = true; }
 
-void Mailbox::stats(uint32_t state, uint64_t heap_used, uint64_t heap_max, uint64_t gc_count) {
-  // The four fields of §3.1; the rest of the line is reserved and stays as the launcher left it.
+void Mailbox::stats(uint32_t state, uint64_t heap_used, uint64_t heap_max, uint64_t young_gcs, uint64_t full_gcs,
+                    uint64_t idle_gcs) {
+  // The fields of §3.1; the reserved ones stay as the launcher left them.
   w::WorkerStats &s = g_hdr->stats;
   s.heap_used = heap_used;
   s.heap_max = heap_max;
-  s.gc_count = gc_count;
+  s.young_gcs = young_gcs;
   s.state = state;
+  s.full_gcs = full_gcs;
+  s.idle_gcs = idle_gcs;
 }
 
 void Interrupts::begin(uint64_t seq, bool interruptible) {

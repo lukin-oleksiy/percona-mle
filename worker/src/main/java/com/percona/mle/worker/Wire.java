@@ -111,9 +111,11 @@ final class Wire {
   // The worker statistics (§3.1), relative to OFF_STATS.
   static final long STATS_HEAP_USED = 0;
   static final long STATS_HEAP_MAX = 8;
-  static final long STATS_GC_COUNT = 16;
+  static final long STATS_YOUNG_GCS = 16;
   static final long STATS_STATE = 24;
   static final long STATS_RESERVED = 28;
+  static final long STATS_FULL_GCS = 32;
+  static final long STATS_IDLE_GCS = 40;
 
   // Operations (§9). 0, 7 and above 14 are not assigned.
   static final int READY = 1;

@@ -2,9 +2,11 @@
 --echo # component_mle: mle.idle_trim_ms (exp note 68 §8). A JVM worker with
 --echo # Python set up, idle in its session for that long after a top-level
 --echo # request, gives memory back: a full GC and malloc_trim, once per idle
---echo # period, counted in mle_worker_memory_gcs when the session releases the
+--echo # period, counted in mle_worker_idle_gcs when the session releases the
 --echo # worker. A worker without Python (Java, JavaScript) is not trimmed: it
---echo # gave nothing back.
+--echo # gave nothing back. The count also has the full GC every JVM worker
+--echo # makes once after starting (1 below); pool workers here warm up no
+--echo # vectors, whose GC would come or not depending on timing.
 --echo #
 --source ../include/have_mle_component.inc
 --source include/count_sessions.inc
@@ -33,7 +35,12 @@ EOF
 --echo #
 --echo # Java only (no Python in the worker): idle periods, no trim.
 --echo #
-let $g0 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_memory_gcs', Value, 1);
+# The GC every JVM worker makes once after starting, counted with the trims.
+--let $startup = 1
+SET GLOBAL mle.pool_prewarm = 'none';
+--let $mle_pool = 2
+--source ../include/wait_for_pool.inc
+let $g0 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_idle_gcs', Value, 1);
 --connect (con1, localhost, root,,test)
 SELECT java_one() AS one;
 SELECT SLEEP(1) AS idle;
@@ -42,15 +49,16 @@ SELECT SLEEP(1) AS idle;
 --disconnect con1
 --connection default
 --source include/wait_until_count_sessions.inc
-let $g1 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_memory_gcs', Value, 1);
---expr $java = $g1 - $g0
+let $g1 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_idle_gcs', Value, 1);
+--expr $n = $g1 - $g0
+--expr $java = $n - $startup
 --echo java-only trims: $java
 
 --echo #
 --echo # Python (started in the pool worker, so that the call itself grows no
 --echo # memory and the memory watcher forces nothing): one trim per idle period.
 --echo #
-SET GLOBAL mle.pool_prewarm = 'python,vectors';
+SET GLOBAL mle.pool_prewarm = 'python';
 --let $mle_pool = 2
 --source ../include/wait_for_pool.inc
 --connect (con2, localhost, root,,test)
@@ -61,8 +69,9 @@ SELECT SLEEP(1) AS idle;
 --disconnect con2
 --connection default
 --source include/wait_until_count_sessions.inc
-let $g2 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_memory_gcs', Value, 1);
---expr $python = $g2 - $g1
+let $g2 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_idle_gcs', Value, 1);
+--expr $n = $g2 - $g1
+--expr $python = $n - $startup
 --echo python trims: $python
 
 --echo #
@@ -79,8 +88,9 @@ SELECT SLEEP(1) AS idle;
 --disconnect con3
 --connection default
 --source include/wait_until_count_sessions.inc
-let $g3 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_memory_gcs', Value, 1);
---expr $off = $g3 - $g2
+let $g3 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_idle_gcs', Value, 1);
+--expr $n = $g3 - $g2
+--expr $off = $n - $startup
 --echo python trims with 0: $off
 
 SET GLOBAL mle.idle_trim_ms = DEFAULT;

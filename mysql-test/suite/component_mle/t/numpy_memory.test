@@ -4,7 +4,7 @@
 --echo # is collected, and numpy's malloc does not make the JVM collect: a loop
 --echo # of large temporaries outgrew mle.memory_max and the worker was killed.
 --echo # The worker's memory watcher causes a young GC (no forced full GC) while
---echo # a call grows (mle_worker_memory_gcs counts them), and workers return
+--echo # a call grows (mle_worker_memory_young_gcs counts them), and workers return
 --echo # freed large blocks at once (mle.malloc_mmap_threshold, exp note 45).
 --echo # Also: JMX (java.lang.management and the other management packages) is
 --echo # out of reach of guest code.
@@ -28,6 +28,11 @@ $$;
 CREATE FUNCTION worker_tunables() RETURNS TEXT LANGUAGE JAVA AS $$
   String v = System.getenv("GLIBC_TUNABLES");
   return v == null ? "unset" : v;
+$$;
+CREATE FUNCTION py_hugepage() RETURNS TEXT LANGUAGE PYTHON AS $$
+    import numpy as np
+    core = getattr(np, '_core', None) or np.core
+    return 'numpy huge pages: ' + ('on' if core.multiarray._get_madvise_hugepage() else 'off')
 $$;
 CREATE FUNCTION py_jmx() RETURNS TEXT LANGUAGE PYTHON AS $$
     import java
@@ -62,7 +67,7 @@ let $failures1 = query_get_value(SHOW GLOBAL STATUS LIKE 'mle_worker_failures', 
 --expr $lost = $failures1 - $failures0
 --echo workers lost: $lost
 SELECT VARIABLE_VALUE > 0 AS watcher_forced_gcs FROM performance_schema.global_status
-  WHERE VARIABLE_NAME = 'mle_worker_memory_gcs';
+  WHERE VARIABLE_NAME = 'mle_worker_memory_young_gcs';
 
 --echo # 2. No JMX from guest code.
 --connect (con1, localhost, root,,test)
@@ -73,9 +78,14 @@ SELECT js_jmx() AS javascript;
 --source include/wait_until_count_sessions.inc
 
 --echo # 3. mle.malloc_mmap_threshold reaches the workers (GLIBC_TUNABLES);
---echo # 0 leaves glibc's adaptive default; at most 32 MiB.
+--echo # 0 leaves glibc's adaptive default; at most 32 MiB. numpy asks for no
+--echo # transparent huge pages (NUMPY_MADVISE_HUGEPAGE=0, exp note 77): with
+--echo # fresh pages for every large array, waiting for the kernel to compact
+--echo # memory stalled the workers on hosts with fragmented memory;
+--echo # mle.numpy_huge_pages = ON asks for them again.
 --connect (con1, localhost, root,,test)
 SELECT worker_tunables();
+SELECT py_hugepage();
 --disconnect con1
 --connection default
 --source include/wait_until_count_sessions.inc
@@ -88,8 +98,20 @@ SELECT worker_tunables();
 --connection default
 --source include/wait_until_count_sessions.inc
 SET GLOBAL mle.malloc_mmap_threshold = DEFAULT;
+SELECT @@mle.numpy_huge_pages;
+--error ER_WRONG_VALUE_FOR_VAR
+SET GLOBAL mle.numpy_huge_pages = 'maybe';
+SET GLOBAL mle.numpy_huge_pages = ON;
+--connect (con1, localhost, root,,test)
+SELECT py_hugepage();
+--disconnect con1
+--connection default
+--source include/wait_until_count_sessions.inc
+SET GLOBAL mle.numpy_huge_pages = DEFAULT;
+SELECT @@mle.numpy_huge_pages;
 DROP FUNCTION py_churn;
 DROP FUNCTION worker_tunables;
+DROP FUNCTION py_hugepage;
 DROP FUNCTION py_jmx;
 DROP FUNCTION js_jmx;
 REVOKE CREATE_PYTHON_ROUTINE, CREATE_JAVASCRIPT_ROUTINE, CREATE_JAVA_ROUTINE ON *.* FROM root@localhost;

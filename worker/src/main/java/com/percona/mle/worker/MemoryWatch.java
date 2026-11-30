@@ -46,20 +46,25 @@ import java.util.concurrent.locks.LockSupport;
  * fixed malloc mmap threshold (mle.malloc_mmap_threshold), and the launcher sets the cgroup's
  * memory.high to 90 % of memory.max (ClassConfig::memory_high, host/defaults.cc), so that the
  * kernel throttles an allocating thread instead of killing the worker. Idle workers are left alone:
- * RESET and the pool already trim them. The count goes to the host with the worker's statistics
- * (mle_worker_memory_gcs) and restarts at RESET. A check allocates nothing: /proc/self/status is
+ * RESET and the pool already trim them. The counts go to the host with the worker's statistics
+ * (§3.1: young_gcs and full_gcs for the watcher's, idle_gcs for those the worker forces between
+ * requests; mle_worker_memory_young_gcs, mle_worker_memory_full_gcs and mle_worker_idle_gcs)
+ * and restart at RESET. A check allocates nothing: /proc/self/status is
  * re-read through a file kept open, into a reused buffer.
  *
  * <p>The thread also writes the worker's statistics (§3.1), so that the thread that serves
  * requests writes none on a request's path: at each of its periods while calls run, when the
- * figures have changed enough to matter (the state, the count of forced GCs, or the heap in use by
+ * figures have changed enough to matter (the state, the counts of forced GCs, or the heap in use by
  * 1/64 of its limit), and once when the worker has been idle for a period.
  */
 final class MemoryWatch implements Runnable {
   /** 10 ms: a numpy loop can allocate several GB/s (reading the size costs microseconds). */
   private static final long PERIOD_MS = Long.getLong("mle.memoryWatchMs", 10);
   private static final byte[] VM_RSS = "VmRSS:".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-  private static final AtomicLong GCS = new AtomicLong();
+  /** Forced GCs since RESET (§3.1): young and full ones during calls, full ones between requests. */
+  private static final AtomicLong YOUNG = new AtomicLong();
+  private static final AtomicLong FULL = new AtomicLong();
+  private static final AtomicLong IDLE = new AtomicLong();
   private static volatile MemoryWatch instance;
 
   private final long limit;
@@ -120,7 +125,7 @@ final class MemoryWatch implements Runnable {
     Runtime rt = Runtime.getRuntime();
     long max = rt.maxMemory();
     long used = rt.totalMemory() - rt.freeMemory();
-    long gcs = GCS.get();
+    long gcs = YOUNG.get() + FULL.get() + IDLE.get();
     if (state == writtenState && gcs == writtenGcs && Math.abs(used - writtenHeap) < Math.max(max >> 6, 1 << 20))
       return;
     writtenState = state;
@@ -144,19 +149,31 @@ final class MemoryWatch implements Runnable {
     if (w != null) w.state = w.state + 1;  // even: idle
   }
 
-  /** GCs forced since the last RESET. */
-  static long gcs() {
-    return GCS.get();
+  /** Young GCs caused during calls since the last RESET (the nudges). */
+  static long youngGcs() {
+    return YOUNG.get();
   }
 
-  /** A GC the worker forced outside a call (the idle trim): counted as the nudges are. */
-  static void forcedGc() {
-    GCS.incrementAndGet();
+  /** Full GCs forced during calls since the last RESET (the last resort). */
+  static long fullGcs() {
+    return FULL.get();
   }
 
-  /** RESET: the host has taken the count with the session's statistics. */
+  /** Full GCs forced between requests since the last RESET. */
+  static long idleGcs() {
+    return IDLE.get();
+  }
+
+  /** Counts a full GC the worker forces between requests (after start, after RESET, the idle trim). */
+  static void idleGc() {
+    IDLE.incrementAndGet();
+  }
+
+  /** RESET: the host has taken the counts with the session's statistics. */
   static void clear() {
-    GCS.set(0);
+    YOUNG.set(0);
+    FULL.set(0);
+    IDLE.set(0);
   }
 
   @Override
@@ -198,13 +215,13 @@ final class MemoryWatch implements Runnable {
     if (rss < fullBase) fullBase = rss;
     if (rss - base <= limit / 20) return;
     // Counted first: the call's statistics (sent with its RESULT) must include it.
-    GCS.incrementAndGet();
+    YOUNG.incrementAndGet();
     nudge();
     long after = rss();
     if (after < 0) after = rss;
     base = after;
     if (after > limit / 100 * 85 && after - fullBase > limit / 20) {  // the last resort (see above)
-      GCS.incrementAndGet();
+      FULL.incrementAndGet();
       System.gc();
       long full = rss();
       base = fullBase = full < 0 ? after : full;

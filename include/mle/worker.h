@@ -225,7 +225,11 @@ class NoSql : public CallHooks {
 struct WorkerStats {
   uint64_t heap_used = 0;
   uint64_t heap_max = 0;
-  uint64_t memory_gcs = 0;
+  /** Collections the worker forced since RESET (§3.1): young ones and full ones while
+      serving requests, full ones while idle. */
+  uint64_t young_gcs = 0;
+  uint64_t full_gcs = 0;
+  uint64_t idle_gcs = 0;
   uint32_t state = 0;
 };
 

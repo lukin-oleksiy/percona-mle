@@ -121,7 +121,9 @@ struct Counters {
   /** Workers lost: died, killed or broke the protocol (W5). */
   std::atomic<long> worker_failures{0};
   /** GCs the workers' memory watchers forced (exp note 30). */
-  std::atomic<long> memory_gcs{0};
+  std::atomic<long> memory_young_gcs{0};
+  std::atomic<long> memory_full_gcs{0};
+  std::atomic<long> idle_gcs{0};
 };
 extern Counters g_counters;
 

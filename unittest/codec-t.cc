@@ -183,8 +183,11 @@ TEST(MleProtocol, RegionLayout) {
   EXPECT_TRUE(wire::is_inline(0));
   EXPECT_TRUE(wire::is_inline(40));
   EXPECT_FALSE(wire::is_inline(41));
+  EXPECT_EQ(offsetof(wire::WorkerStats, young_gcs), 16u);
   EXPECT_EQ(offsetof(wire::WorkerStats, state), 24u);
   EXPECT_EQ(offsetof(wire::WorkerStats, reserved), 28u);
+  EXPECT_EQ(offsetof(wire::WorkerStats, full_gcs), 32u);
+  EXPECT_EQ(offsetof(wire::WorkerStats, idle_gcs), 40u);
   EXPECT_EQ(uint32_t{wire::kMore}, 1u);
   EXPECT_EQ(uint32_t{wire::kTainted}, 2u);
   EXPECT_EQ(wire::kMagic, uint32_t('M') | uint32_t('L') << 8 |

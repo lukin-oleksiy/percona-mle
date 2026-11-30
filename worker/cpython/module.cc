@@ -80,6 +80,8 @@ Request *g_request = nullptr;
 /** call_seq of the top-level request being served or served last. */
 uint64_t g_seq = 0;
 uint64_t g_scopes = 0;
+/** Full collections forced since RESET, all between requests (§3.1 idle_gcs): collect(). */
+uint64_t g_idle_gcs = 0;
 /** Statement ids are never used twice in a worker: unique among every request's (§10.1). */
 uint64_t g_statement_ids = 0;
 
@@ -172,7 +174,7 @@ void finish_request(Request &q, PyObject *ctx, PyObject *outcome, PyObject *fail
   PyObject *r = PyObject_CallFunction(g_loop.finish, "IOOOO", q.op, ctx, outcome != nullptr ? outcome : Py_None,
                                       failure != nullptr ? failure : Py_None, delivered ? Py_True : Py_False);
   // The statistics change when the worker becomes idle after a RESET, not on every request (§3.1).
-  if (q.op == uint32_t(w::Op::kReset)) Mailbox::stats(uint32_t(w::WorkerState::kIdle));
+  if (q.op == uint32_t(w::Op::kReset)) Mailbox::stats(uint32_t(w::WorkerState::kIdle), 0, 0, 0, 0, g_idle_gcs);
   unsigned status = 0;
   PyObject *body = nullptr;
   Py_buffer view;
@@ -429,6 +431,7 @@ void dispatch(const Message &m, Ref &assembled) {
   if (op == w::Op::kCall && !m.discarded) q.library_epoch = Reader(m.body, 8).get<uint64_t>();
   if (op == w::Op::kPrepare || op == w::Op::kDrop) forget_routine(q.routine_id);
   if (op == w::Op::kReset) {
+    g_idle_gcs = 0;  // the counts restart at RESET (§3.1); its own collection counts for the next session
     g_fast.clear();
     g_vector_args.clear();
   }
@@ -587,6 +590,14 @@ Ref py_guest_exec(PyObject *args) {
   return Ref::steal(r);
 }
 
+/** collect(): a full collection the worker forces between requests (after start, at RESET), counted
+    for the statistics (§3.1 idle_gcs). */
+Ref py_collect(PyObject *) {
+  PyGC_Collect();
+  ++g_idle_gcs;
+  return Ref::borrow(Py_None);
+}
+
 /** trim(): free memory back to the system after RESET (§9.7 SHOULD; MVP review CPY-11). */
 Ref py_trim(PyObject *) {
   malloc_trim(0);
@@ -625,7 +636,7 @@ Ref py_ready(PyObject *args) {
   const char *info, *runtime;
   if (!PyArg_ParseTuple(args, "ss", &info, &runtime)) throw PyErrorSet{};
   const std::string_view languages[] = {"python"};
-  Mailbox::stats(uint32_t(w::WorkerState::kIdle));
+  Mailbox::stats(uint32_t(w::WorkerState::kIdle), 0, 0, 0, 0, g_idle_gcs);
   Mailbox::ready(info, "cpython", languages, runtime);
   return Ref::borrow(Py_None);
 }
@@ -1043,6 +1054,7 @@ PyMethodDef kMethods[] = {
     {"guest_pause", boundary<py_guest_pause>, METH_NOARGS, "guest_pause() -> was: the worker's bookkeeping"},
     {"guest_unpause", boundary<py_guest_unpause>, METH_VARARGS, "guest_unpause(was)"},
     {"guest_exec", boundary<py_guest_exec>, METH_VARARGS, "guest_exec(code, globals, guest)"},
+    {"collect", boundary<py_collect>, METH_NOARGS, "a counted full collection between requests"},
     {"trim", boundary<py_trim>, METH_NOARGS, "malloc_trim after RESET"},
     {"request", boundary<py_request>, METH_NOARGS, "the request being served, or None"},
     {"epoch", boundary<py_epoch>, METH_VARARGS, "epoch(library_epoch): of the PREPARE being served"},

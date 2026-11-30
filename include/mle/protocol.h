@@ -295,11 +295,16 @@ static_assert(sizeof(MessageHeader) == 40);
 struct WorkerStats {
   uint64_t heap_used;
   uint64_t heap_max;
-  uint64_t gc_count;
+  /** Young collections caused while serving requests (to free memory early). */
+  uint64_t young_gcs;
   uint32_t state;
   uint32_t reserved;
+  /** Full collections forced while serving requests. */
+  uint64_t full_gcs;
+  /** Full collections forced while no request ran (after start, RESET, idle in a session). */
+  uint64_t idle_gcs;
 };
-static_assert(sizeof(WorkerStats) == 32);
+static_assert(sizeof(WorkerStats) == 48);
 
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
 static_assert(sizeof(std::atomic<uint32_t>) == sizeof(uint32_t));

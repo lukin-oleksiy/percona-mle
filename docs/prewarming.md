@@ -156,7 +156,8 @@ the workers of Java-only and JavaScript-only sessions are trimmed too.
 | `mle_workers_spawned` | workers started since the engine started |
 | `mle_workers_cached` | reset workers kept for reuse |
 | `mle_worker_reuses` | workers sessions got from the worker cache, since the component was installed (a session that gets a JVM and a CPython worker counts 2) |
-| `mle_worker_memory_gcs` | GCs the workers forced: their memory watchers' during calls, and idle trims, counted when a session releases its workers |
+| `mle_worker_memory_young_gcs`, `mle_worker_memory_full_gcs` | young and full GCs the workers forced during calls (the memory watcher's), counted when a session releases its workers |
+| `mle_worker_idle_gcs` | full GCs the workers forced between calls (after starting, after a session, idle trims), counted the same way |
 | `mle_worker_failures` | workers that died, were killed or misbehaved |
 
 Many spawned workers against few reuses means sessions find no warm worker:

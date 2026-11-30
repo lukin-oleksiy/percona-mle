@@ -274,7 +274,7 @@ All integers are little-endian. The region is `4096 + arena_size` bytes: a
 | 192 | 4 | `w_sleep` | worker | 1 while the worker sleeps or is about to sleep |
 | 256 | 4 | `h_sleep` | host | 1 while the host sleeps or is about to sleep |
 | 320 | 64 | reserved | — | 0 |
-| 384 | 32 | `stats` | worker, at any time | worker statistics (§3.1) |
+| 384 | 48 | `stats` | worker, at any time | worker statistics (§3.1) |
 | 448 | 3648 | reserved | — | 0 |
 | 4096 | `arena_size` | arena | the side whose turn it is | message bytes |
 
@@ -302,7 +302,7 @@ flowchart TB
     WS["<b>192</b> w_sleep, 4 bytes"]
     HS["<b>256</b> h_sleep, 4 bytes"]
     R5["<b>320</b> reserved, 64 bytes"]
-    ST["<b>384</b> stats, 32 bytes, §3.1<br/>heap_used, heap_max,<br/>gc_count, state"]
+    ST["<b>384</b> stats, 48 bytes, §3.1<br/>heap_used, heap_max, young_gcs,<br/>state, full_gcs, idle_gcs"]
     RS["<b>448</b> reserved, 3648 bytes"]
     L0 ~~~ HL ~~~ WL ~~~ WS ~~~ HS ~~~ R5 ~~~ ST ~~~ RS
   end
@@ -327,9 +327,19 @@ flowchart TB
 |---:|---:|---|
 | 0 | 8 | `heap_used`: bytes of the runtime's heap in use |
 | 8 | 8 | `heap_max`: the heap's limit |
-| 16 | 8 | `gc_count`: collections the worker forced since the last RESET |
+| 16 | 8 | `young_gcs`: young collections the worker caused while serving requests, to free memory early |
 | 24 | 4 | `state`: 0 starting, 1 ready, 2 running, 3 compiling |
 | 28 | 4 | reserved |
+| 32 | 8 | `full_gcs`: full collections the worker forced while serving requests |
+| 40 | 8 | `idle_gcs`: full collections the worker forced while no request ran (after start, after a RESET, idle in a session) |
+
+The three counts are kept separately because their costs differ: a
+forced collection during a request delays that request (a young one
+briefly, a full one much longer), one between requests delays none. Each
+count restarts at 0 when the worker receives RESET: a collection forced
+while handling RESET or after it counts towards the next session, and one
+before READY towards the first. A collection the runtime starts by itself is not
+counted. A worker that forces no collections of a kind leaves its count 0.
 
 The worker writes the statistics whenever it likes, without
 synchronization. They are for reporting only: the host copies them in one

@@ -441,11 +441,11 @@ std::byte *Worker::allocate(std::vector<std::byte> &buffer, size_t total) {
 void Worker::write_stats() {
   // Not on every request (§3.1): at READY, when the worker is idle after a RESET, and after a
   // top-level request in which V8 collected the whole heap (handle()). The worker forces no
-  // collection but the one of RESET, so gc_count stays 0.
+  // collection during requests (young_gcs and full_gcs stay 0), only the one of RESET (idle_gcs).
   v8::HeapStatistics hs;
   m_isolate->GetHeapStatistics(&hs);
   Mailbox::stats(uint32_t(w::WorkerState::kIdle), std::min<uint64_t>(hs.used_heap_size(), m_config.heap_max),
-                 m_config.heap_max);
+                 m_config.heap_max, 0, 0, m_idle_gcs);
   m_heap_changed = false;
 }
 
@@ -580,6 +580,7 @@ void Worker::too_large(const Message &m, Request &q, Reply *reply) {
 void Worker::drop(const Message &m) { drop_routine(Reader(m.body).get<uint64_t>()); }
 
 void Worker::reset() {
+  m_idle_gcs = 0;  // the counts restart at RESET (§3.1); its own collection counts for the next session
   m_routines.clear();
   m_answers.clear();
   // RESET ends the options (§9.8) and discards the console output that waits (§9.4). globalThis
@@ -590,6 +591,7 @@ void Worker::reset() {
   m_err.clear();
   m_cleared = false;
   m_isolate->LowMemoryNotification();  // a reset worker waits for reuse: give memory back
+  ++m_idle_gcs;
 }
 
 void Worker::options(const Message &m, Reply *reply) {

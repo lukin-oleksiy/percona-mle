@@ -27,6 +27,7 @@ mle.languages	JAVASCRIPT,PYTHON,JAVA,JS,CPYTHON
 mle.malloc_mmap_threshold	4194304
 mle.max_workers	64
 mle.memory_max	2147483648
+mle.numpy_huge_pages	OFF
 mle.package_dir	
 mle.pool_prewarm	vectors
 mle.pool_size	2
@@ -69,7 +70,9 @@ mle_stored_programs	#
 mle_threads	#
 mle_threads_max	#
 mle_worker_failures	#
-mle_worker_memory_gcs	#
+mle_worker_idle_gcs	#
+mle_worker_memory_full_gcs	#
+mle_worker_memory_young_gcs	#
 mle_worker_reuses	#
 mle_workers	#
 mle_workers_cached	#

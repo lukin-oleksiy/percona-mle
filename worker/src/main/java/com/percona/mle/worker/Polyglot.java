@@ -577,6 +577,10 @@ final class Polyglot {
         .option("engine.WarnInterpreterOnly", "false")
         .option(FrameLimit.ID, "true")
         .environment("HOME", "/nonexistent");  // GraalPy looks up the home directory (U-1)
+    // Guest code sees no process environment (EnvironmentAccess.NONE), so numpy in GraalPy would
+    // not see the launcher's NUMPY_MADVISE_HUGEPAGE=0 (host/defaults.cc, exp note 77): passed on.
+    String hugepage = System.getenv("NUMPY_MADVISE_HUGEPAGE");
+    if (hugepage != null) b.environment("NUMPY_MADVISE_HUGEPAGE", hugepage);
     // Evaluating a module returns its exports: database libraries and ES modules are loaded
     // synchronously (an import() promise cannot settle while a JavaScript frame is on the
     // stack, as in nested calls). GraalJS options exist only when GraalJS is there (23).

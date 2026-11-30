@@ -517,6 +517,9 @@ class Proto {
           m_h->stats.heap_used = ~0ULL;
           m_h->stats.heap_max = 100;
           m_h->stats.state = 77;
+          m_h->stats.young_gcs = 5;
+          m_h->stats.full_gcs = uint64_t{1} << 40;  // impossible since RESET: 0
+          m_h->stats.idle_gcs = 3;
           break;
         case Step::kArm: {
           uint32_t op;

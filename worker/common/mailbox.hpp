@@ -125,7 +125,8 @@ class Mailbox {
       ready after start and after a RESET. state stays 1 (ready) while it serves: 2 and 3 are
       optional and would cost a write per request. A figure the runtime does not have is 0
       (heap_max 0: no known limit). */
-  static void stats(uint32_t state, uint64_t heap_used = 0, uint64_t heap_max = 0, uint64_t gc_count = 0);
+  static void stats(uint32_t state, uint64_t heap_used = 0, uint64_t heap_max = 0, uint64_t young_gcs = 0,
+                    uint64_t full_gcs = 0, uint64_t idle_gcs = 0);
 };
 
 /** Interruption of top-level requests: the worker's side of §11.1. */

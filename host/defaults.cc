@@ -102,6 +102,12 @@ ClassConfig jvm_worker_class(const Layout &layout, const JvmClassOptions &o) {
       // (reuse cache). Measured in the 2026-11 optimisation round.
       "-Xms8m",
       "-Xmx" + o.heap,
+      // The class metadata a GraalPy worker loads (~20 MB) passed the JVM's
+      // first threshold for it (~21 MB): every such worker ran one full GC
+      // of 170-370 ms inside a call, 30-90 s after it started, and it freed
+      // nothing. The threshold only triggers that GC; it reserves nothing
+      // (exp note 77).
+      "-XX:MetaspaceSize=64m",
       "-Xss2m",
       "-XX:CICompilerCount=" + std::to_string(std::max(2, o.compiler_threads)),
       "-Dpolyglot.engine.CompilerThreads=" + std::to_string(o.compiler_threads),
@@ -140,8 +146,18 @@ ClassConfig jvm_worker_class(const Layout &layout, const JvmClassOptions &o) {
   c.args.insert(c.args.end(), o.extra_jvm_options.begin(),
                 o.extra_jvm_options.end());
 
+  // NUMPY_MADVISE_HUGEPAGE (mle.numpy_huge_pages, OFF by default): numpy asks
+  // for transparent huge pages on large arrays, and with THP defrag "madvise"
+  // (the usual default) each fault in such an array waits for the kernel to
+  // compact memory into 2 MB blocks. Workers give every large array fresh
+  // pages (mle.malloc_mmap_threshold), so on a host with fragmented memory the
+  // compaction stalled them on every array, mostly in vain: memory pressure of
+  // 30-70 % with RAM free (which made systemd-oomd kill processes), P4 p99 at
+  // 8 clients 113-239 ms instead of 52-58. Without huge pages numpy work per
+  // call is 20-40 % slower at low concurrency (exp note 77).
   c.env = {"OPENBLAS_NUM_THREADS=" + std::to_string(o.blas_threads),
-           "OMP_NUM_THREADS=" + std::to_string(o.blas_threads)};
+           "OMP_NUM_THREADS=" + std::to_string(o.blas_threads),
+           std::string("NUMPY_MADVISE_HUGEPAGE=") + (o.numpy_huge_pages ? "1" : "0")};
   if (o.malloc_mmap_threshold > 0)
     c.env.push_back("GLIBC_TUNABLES=glibc.malloc.mmap_threshold=" +
                     std::to_string(o.malloc_mmap_threshold));

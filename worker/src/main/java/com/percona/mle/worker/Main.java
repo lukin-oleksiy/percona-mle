@@ -61,6 +61,7 @@ public final class Main {
         // Starting leaves garbage and a grown heap; a worker often waits in the pool, so give
         // the memory back now (with the small-heap settings of the worker class), and what
         // starting freed into malloc's arenas (exp note 69).
+        MemoryWatch.idleGc();
         System.gc();
         Native.mallocTrim();
         info = "ready in " + (System.nanoTime() - t0) / 1_000_000 + " ms";
@@ -86,6 +87,7 @@ public final class Main {
       // below) and skips it; a pool worker warms up while it waits in the pool.
       if (System.getProperty("mle.prewarm", "").contains("vectors")
           && !mb.awaitPending(50_000_000L) && VectorWarmup.run(mb::pending)) {
+        MemoryWatch.idleGc();
         System.gc();  // as after starting: the warm-up's garbage, before waiting in the pool
         Native.mallocTrim();
       }

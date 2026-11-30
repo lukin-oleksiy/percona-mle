@@ -68,6 +68,8 @@ struct Settings {
   uint32_t v8_pool_size = 2;
   /** glibc's mmap threshold in workers; 0: glibc's adaptive default. */
   uint64_t malloc_mmap_threshold = 4ULL << 20;
+  /** numpy's transparent huge pages in workers (mle.numpy_huge_pages). */
+  bool numpy_huge_pages = false;
   uint32_t pool_size = 2;
   /** Threads of the vector helper (com.percona.mle.api.Vectors) per worker. */
   uint32_t vector_threads = 4;

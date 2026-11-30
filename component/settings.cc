@@ -68,6 +68,7 @@ constexpr const char kAllLanguageNames[] = "JAVASCRIPT,PYTHON,JAVA,JS,CPYTHON";
 ulonglong g_memory_max = 0;
 ulonglong g_heap_max = 0;
 ulonglong g_malloc_mmap_threshold = 0;
+bool g_numpy_huge_pages = false;
 uint g_pool_size = 0;
 ulonglong g_cpython_memory_max = 0;
 uint g_cpython_pool_size = 0;
@@ -171,6 +172,37 @@ int check_shaping(MYSQL_THD thd, SYS_VAR *, void *save,
   return 0;
 }
 
+/** As check_shaping, for an ON/OFF setting: ON, OFF, TRUE, FALSE, 1 or 0
+    (a custom check replaces the server's own for booleans). */
+template <const char *Name>
+int check_shaping_bool(MYSQL_THD thd, SYS_VAR *, void *save,
+                       struct st_mysql_value *value) {
+  bool on = false;
+  if (value->value_type(value) == MYSQL_VALUE_TYPE_STRING) {
+    char buffer[16];
+    int length = sizeof(buffer);
+    const char *s = value->val_str(value, buffer, &length);
+    if (s == nullptr) return 1;
+    std::string word(s, static_cast<size_t>(length));
+    for (char &c : word) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (word == "on" || word == "true" || word == "1")
+      on = true;
+    else if (word != "off" && word != "false" && word != "0")
+      return 1;
+  } else {
+    long long v = 0;
+    if (value->val_int(value, &v) != 0 || (v != 0 && v != 1)) return 1;
+    on = v == 1;
+  }
+  if (workers_held(thd)) {
+    my_error(ER_LANGUAGE_COMPONENT_SET_SYSTEM_VARIABLE, MYF(0),
+             (std::string("mle.") + Name).c_str());
+    return 1;
+  }
+  *static_cast<bool *>(save) = on;
+  return 0;
+}
+
 template <typename T, const char *Name>
 void update_shaping(MYSQL_THD thd, SYS_VAR *, void *val_ptr,
                     const void *save) {
@@ -196,6 +228,7 @@ void update_shaping(MYSQL_THD thd, SYS_VAR *, void *val_ptr,
 constexpr const char kMemoryMax[] = "memory_max";
 constexpr const char kHeapMax[] = "heap_max";
 constexpr const char kMallocMmapThreshold[] = "malloc_mmap_threshold";
+constexpr const char kNumpyHugePages[] = "numpy_huge_pages";
 constexpr const char kPoolSize[] = "pool_size";
 constexpr const char kCPythonMemoryMax[] = "cpython_memory_max";
 constexpr const char kCPythonPoolSize[] = "cpython_pool_size";
@@ -313,7 +346,8 @@ Registered g_registered[] = {
     {"worker_cache_size", false}, {"worker_cache_timeout", false},
     {"package_dir", false}, {"pool_prewarm", false},
     {"vector_threads", false}, {"idle_trim_ms", false}, {"console", false},
-    {"malloc_mmap_threshold", false}, {"debug_test_worker", false},
+    {"malloc_mmap_threshold", false}, {"numpy_huge_pages", false},
+    {"debug_test_worker", false},
     {"debug_no_use_cursor", false}};
 
 /** mle.console (session): OFF, or WARNINGS (exp note 39). */
@@ -412,6 +446,29 @@ bool register_settings() {
           update_shaping<ulonglong, kMallocMmapThreshold>,
           &malloc_mmap_threshold, &g_malloc_mmap_threshold))
     return true;
+
+  // Exp note 77: numpy asks for transparent huge pages on large arrays. With
+  // THP defrag "madvise" (the usual default) a fault in such an array waits
+  // for the kernel to compact memory; workers give every large array fresh
+  // pages (above), so on a host with fragmented memory that stalled them on
+  // every array (memory pressure 30-70 % with RAM free; P4 p99 at 8 clients
+  // 113-239 ms instead of 52-58). With huge pages and THP defrag "defer" or
+  // "never" numpy is fastest (a fault per 2 MB, not per 4 KB: numpy work per
+  // call 20-40 % faster at low concurrency).
+  {  // a scope of its own: BOOL_CHECK_ARG defines a type
+    BOOL_CHECK_ARG(bool) numpy_huge_pages;
+    numpy_huge_pages.def_val = false;
+    if (reg("numpy_huge_pages", PLUGIN_VAR_BOOL,
+            "Whether numpy in MLE workers asks for transparent huge pages "
+            "for its large arrays (NUMPY_MADVISE_HUGEPAGE). ON is faster, "
+            "but only for hosts whose THP defrag is defer or never: with "
+            "madvise the kernel stalls workers to compact memory. Can be "
+            "changed while no session holds a worker; restarts the engine.",
+            check_shaping_bool<kNumpyHugePages>,
+            update_shaping<bool, kNumpyHugePages>, &numpy_huge_pages,
+            &g_numpy_huge_pages))
+      return true;
+  }
 
   INTEGRAL_CHECK_ARG(uint) pool_size;
   pool_size.def_val = 2;  // measured: first sessions of new accounts (12 §17)
@@ -781,6 +838,7 @@ Settings current_settings() {
   s.memory_max = g_memory_max;
   s.heap_max = g_heap_max;
   s.malloc_mmap_threshold = g_malloc_mmap_threshold;
+  s.numpy_huge_pages = g_numpy_huge_pages;
   s.pool_size = g_pool_size;
   s.cpython_memory_max = g_cpython_memory_max;
   s.cpython_pool_size = g_cpython_pool_size;

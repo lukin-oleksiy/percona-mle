@@ -1786,6 +1786,9 @@ TEST_F(MleWorkerProtocol, StatsAreReplaced) {
   EXPECT_EQ(s.heap_max, 100u);
   EXPECT_EQ(s.heap_used, 100u);
   EXPECT_EQ(s.state, 0u);
+  EXPECT_EQ(s.young_gcs, 5u);
+  EXPECT_EQ(s.full_gcs, 0u);
+  EXPECT_EQ(s.idle_gcs, 3u);
   // Nothing is decided by the statistics (§3.1): the worker stays in use.
   EXPECT_TRUE(r.w->usable());
 }

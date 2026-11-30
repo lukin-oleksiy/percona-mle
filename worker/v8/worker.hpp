@@ -371,6 +371,8 @@ class Worker {
   /** A full collection ran since the statistics were written: the heap's figures have changed
       enough to matter (§3.1). */
   bool m_heap_changed = false;
+  /** Full collections forced since RESET (§3.1 idle_gcs): RESET's, the only one the worker forces. */
+  uint64_t m_idle_gcs = 0;
   /** C++ is writing values into a message: a value's toString or toJSON runs guest code, which
       then may not send to the host (SQL, a library): no message may be posted between the moment
       one is being composed and its post (§4.1). */

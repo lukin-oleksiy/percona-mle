@@ -298,6 +298,7 @@ bool start_locked(const Settings &s, std::string *error, std::string *info) {
   options.memory_max = s.memory_max;
   options.heap = std::to_string(s.heap_max >> 20) + "m";
   options.malloc_mmap_threshold = s.malloc_mmap_threshold;
+  options.numpy_huge_pages = s.numpy_huge_pages;
   options.pool_size = s.pool_size;
   options.vector_threads = s.vector_threads;
   options.idle_trim_ms = s.idle_trim_ms;
@@ -666,8 +667,11 @@ void engine_session_end(uint64_t mark) {
 void engine_release_worker(std::unique_ptr<mle::Worker> worker, WorkerKind kind,
                            const std::string &principal, uint64_t mark) {
   if (!worker) return;
-  // The session's forced GCs, before RESET (which restarts the worker's count).
-  g_counters.memory_gcs += static_cast<long>(worker->stats().memory_gcs);
+  // The session's forced GCs, before RESET (which restarts the worker's counts).
+  const mle::WorkerStats stats = worker->stats();
+  g_counters.memory_young_gcs += static_cast<long>(stats.young_gcs);
+  g_counters.memory_full_gcs += static_cast<long>(stats.full_gcs);
+  g_counters.idle_gcs += static_cast<long>(stats.idle_gcs);
   uint64_t generation = 0;
   bool current = false;
   // Under g_mutex: whether an account of the principal was dropped,

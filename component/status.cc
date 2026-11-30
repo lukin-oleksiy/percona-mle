@@ -41,8 +41,12 @@
     mle_workers              workers held by sessions
     mle_workers_spawned      worker processes started by the launcher
     mle_worker_failures      workers that died, were killed or misbehaved
-    mle_worker_memory_gcs    GCs the workers forced: their memory watchers'
-                             during calls, and idle trims (mle.idle_trim_ms)
+    mle_worker_memory_young_gcs  young GCs the workers' memory watchers caused
+                             during calls, to free native memory early
+    mle_worker_memory_full_gcs   full GCs workers forced during calls (the
+                             memory watcher's last resort)
+    mle_worker_idle_gcs      full GCs workers forced between calls: after
+                             start, after RESET, idle trims (mle.idle_trim_ms)
     mle_pool_idle            started workers waiting in the pool
     mle_workers_cached       reset workers kept for sessions of their account
     mle_worker_reuses        sessions that got a kept worker
@@ -167,8 +171,11 @@ SHOW_VAR g_status_vars[] = {
     MLE_STATUS("mle_workers_spawned", &show_spawned),
     MLE_STATUS("mle_worker_failures",
                &show_counter<&Counters::worker_failures>),
-    MLE_STATUS("mle_worker_memory_gcs",
-               &show_counter<&Counters::memory_gcs>),
+    MLE_STATUS("mle_worker_memory_young_gcs",
+               &show_counter<&Counters::memory_young_gcs>),
+    MLE_STATUS("mle_worker_memory_full_gcs",
+               &show_counter<&Counters::memory_full_gcs>),
+    MLE_STATUS("mle_worker_idle_gcs", &show_counter<&Counters::idle_gcs>),
     MLE_STATUS("mle_pool_idle", &show_pool_idle),
     MLE_STATUS("mle_workers_cached", &show_workers_cached),
     MLE_STATUS("mle_worker_reuses", &show_worker_reuses),

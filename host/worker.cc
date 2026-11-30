@@ -297,7 +297,11 @@ WorkerStats Worker::stats() const {
   r.heap_max = s.heap_max;
   // heap_max 0: the runtime knows no limit (§3.1).
   r.heap_used = s.heap_max == 0 ? s.heap_used : std::min(s.heap_used, s.heap_max);
-  r.memory_gcs = s.gc_count <= (uint64_t{1} << 32) ? s.gc_count : 0;
+  // A count above 2^32 since RESET is impossible: 0.
+  const auto count = [](uint64_t n) { return n <= (uint64_t{1} << 32) ? n : 0; };
+  r.young_gcs = count(s.young_gcs);
+  r.full_gcs = count(s.full_gcs);
+  r.idle_gcs = count(s.idle_gcs);
   r.state = s.state <= uint32_t(wire::WorkerState::kCompiling) ? s.state : 0;
   return r;
 }
