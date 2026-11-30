@@ -33,12 +33,14 @@
 
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "common/wire.hpp"
 #include "mle/protocol.h"
+#include "mle/tzif.hpp"
 
 namespace mle::v8w {
 
@@ -86,8 +88,9 @@ constexpr int kMaxDecimalType = 1;
 struct Options {
   IntegerType integer_type = IntegerType::kUnsafeString;
   DecimalType decimal_type = DecimalType::kString;
-  /** The zone (nullptr: a fixed offset). Without OPTIONS: +00:00 (§1). */
-  const std::chrono::time_zone *zone = nullptr;
+  /** The zone, from the system's zone files (nullptr: a fixed offset). Without OPTIONS: +00:00
+      (§1). */
+  std::shared_ptr<const mle::tz::Zone> zone;
   std::chrono::seconds offset{0};
 
   /** An IANA name or an offset +hh:mm / -hh:mm from -13:59 to +14:00; false if it is neither. */

@@ -216,9 +216,8 @@ int64_t days_from_civil(int64_t y, unsigned m, unsigned d) {
   return era * 146097 + static_cast<int64_t>(doe) - 719468;
 }
 
-/** Seconds since the epoch within the years a zone is asked about: tzdb's get_info throws beyond
-    std::chrono's years, and a Date reaches 275760. Outside 1000 BC to AD 11000, where no MySQL
-    date is, a time takes the offset at that edge. */
+/** Seconds since the epoch within the years a zone is asked about (a Date reaches 275760).
+    Outside 1000 BC to AD 11000, where no MySQL date is, a time takes the offset at that edge. */
 constexpr std::chrono::seconds kZoneLow =
     std::chrono::sys_days{std::chrono::year{-1000} / std::chrono::January / 1}.time_since_epoch();
 constexpr std::chrono::seconds kZoneHigh =
@@ -399,16 +398,15 @@ bool Options::set_zone(std::string_view text) {
     const int minutes = h * 60 + m;
     if (m > 59 || minutes > (text[0] == '-' ? 13 * 60 + 59 : 14 * 60)) return false;
     offset = std::chrono::seconds(minutes * 60 * (text[0] == '-' ? -1 : 1));
-    zone = nullptr;
+    zone.reset();
     return true;
   }
-  try {
-    zone = std::chrono::locate_zone(text);
-    offset = std::chrono::seconds(0);
-    return true;
-  } catch (const std::runtime_error &) {
-    return false;
-  }
+  // The system's zone files, as the host's (mle/tzif.hpp): not std::chrono's tzdb.
+  std::shared_ptr<const mle::tz::Zone> found = mle::tz::find(text);
+  if (found == nullptr) return false;
+  zone = std::move(found);
+  offset = std::chrono::seconds(0);
+  return true;
 }
 
 double Options::epoch_ms(int year, unsigned month, unsigned day, int64_t hour, unsigned minute, unsigned second,
@@ -427,19 +425,19 @@ double Options::epoch_ms(int year, unsigned month, unsigned day, int64_t hour, u
     } else {
       // Java's atZone: a local time in a gap moves forward by the gap (the offset before it); in
       // an overlap the earlier offset.
-      const local_info info = zone->get_info(local_seconds{zone_range(t.time_since_epoch())});
-      off = info.first.offset;
-      if (info.result == local_info::unique) {
+      const mle::tz::LocalInfo info = zone->local_info(zone_range(t.time_since_epoch()).count());
+      off = seconds(info.first.offset);
+      if (info.kind == mle::tz::LocalInfo::kUnique) {
         // The local times of this offset that no neighbouring offset repeats or skips: from the
         // transition at its start, shifted by the larger of the two offsets there, to the one
         // at its end, shifted by the smaller (Appendix A). Within the years zone_range asks.
-        const sys_info &s = info.first;
-        const seconds begin = std::max(s.begin.time_since_epoch(), kZoneLow);
-        const seconds end = std::min(s.end.time_since_epoch(), kZoneHigh);
-        const seconds before = begin > kZoneLow ? zone->get_info(sys_seconds{begin - seconds(1)}).offset : s.offset;
-        const seconds after = end < kZoneHigh ? zone->get_info(sys_seconds{end}).offset : s.offset;
-        m_locals = {(begin + std::max(s.offset, before)).count(), (end + std::min(s.offset, after)).count(),
-                    s.offset.count()};
+        const mle::tz::Period &s = info.first;
+        const int64_t begin = std::max(s.begin, kZoneLow.count());
+        const int64_t end = std::min(s.end, kZoneHigh.count());
+        const int64_t before = begin > kZoneLow.count() ? zone->offset_at(begin - 1) : s.offset;
+        const int64_t after = end < kZoneHigh.count() ? zone->offset_at(end) : s.offset;
+        m_locals = {begin + std::max<int64_t>(s.offset, before), end + std::min<int64_t>(s.offset, after),
+                    s.offset};
       }
     }
   }
@@ -457,10 +455,10 @@ void Options::local(double ms, int *year, unsigned *month, unsigned *day, unsign
     if (m_instants.holds(at.count())) {
       off = seconds(m_instants.offset);
     } else {
-      const sys_info s = zone->get_info(sys_seconds{zone_range(at)});
-      off = s.offset;
+      const mle::tz::Period s = zone->period_at(zone_range(at).count());
+      off = seconds(s.offset);
       // The offset holds from one transition to the next (Appendix A).
-      m_instants = {s.begin.time_since_epoch().count(), s.end.time_since_epoch().count(), s.offset.count()};
+      m_instants = {s.begin, s.end, s.offset};
     }
   }
   const auto local = t + off;

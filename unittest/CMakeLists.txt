@@ -58,6 +58,11 @@ MYSQL_ADD_EXECUTABLE(mle_time_zone-t time_zone-t.cc
   LINK_LIBRARIES mle_host ${MLE_GMOCK_LIB} ${MLE_GTEST_MAIN_LIB} ${MLE_GTEST_LIB} Threads::Threads
   )
 TARGET_INCLUDE_DIRECTORIES(mle_time_zone-t PRIVATE ${PROJECT_SOURCE_DIR}/component)
+# The zone files' reader (include/mle/tzif.hpp) against glibc, every zone of this system.
+MYSQL_ADD_EXECUTABLE(mle_tzif-t tzif-t.cc
+  ADD_TEST mle_tzif
+  LINK_LIBRARIES mle_host ${MLE_GMOCK_LIB} ${MLE_GTEST_MAIN_LIB} ${MLE_GTEST_LIB} Threads::Threads
+  )
 
 # A minimal worker (no GraalVM) for the launcher tests.
 MYSQL_ADD_EXECUTABLE(mle_test_worker mle_test_worker.cc
@@ -129,7 +134,7 @@ ENDIF()
 IF(TARGET mle_v8_worker)
   GET_PROPERTY(MLE_V8_DIR GLOBAL PROPERTY MLE_V8_DIR)
   SET(v8w ${PROJECT_SOURCE_DIR}/worker/v8)
-  MYSQL_ADD_EXECUTABLE(mle_v8_values-t v8_values-t.cc ${v8w}/values.cc
+  MYSQL_ADD_EXECUTABLE(mle_v8_values-t v8_values-t.cc ${v8w}/values.cc ${PROJECT_SOURCE_DIR}/host/tzif.cc
     ADD_TEST mle_v8_values
     LINK_LIBRARIES ${MLE_LIBNODE} ${MLE_GMOCK_LIB} ${MLE_GTEST_LIB} Threads::Threads
     )

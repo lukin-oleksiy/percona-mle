@@ -27,7 +27,9 @@
   instant:
 
   * an offset ("+05:30"): exactly, for all time;
-  * a named zone: by the system's zone data (std::chrono);
+  * a named zone: by the system's compiled zone files (mle/tzif.hpp: the
+    files glibc and the server's mysql_tzinfo_to_sql read; not
+    std::chrono's tzdb, which libstdc++ got wrong for some zones);
   * SYSTEM: by mysqld's zone's IANA name if it has one, else by the C
     library's local time, from which the transitions are derived.
 
@@ -46,6 +48,9 @@
 #include <string>
 #include <string_view>
 
+#include <memory>
+
+#include "mle/tzif.hpp"
 #include "mle/value.h"
 
 namespace mle_component {
@@ -110,9 +115,9 @@ class TimeZone {
       finds. */
   bool lookup(int64_t local, int64_t *seconds);
 
-  /** The rules: a zone of the zone data; or, for SYSTEM without one, the C
+  /** The rules: a zone of the zone files; or, for SYSTEM without one, the C
       library's (m_libc); unused while the interval is everything. */
-  const std::chrono::time_zone *m_zone = nullptr;
+  std::shared_ptr<const mle::tz::Zone> m_zone;
   bool m_libc = false;
   /** Local times in [m_from, m_to) are the instants local - m_offset. */
   int64_t m_from = 0;

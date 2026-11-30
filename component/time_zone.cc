@@ -95,37 +95,15 @@ std::string zone_of_file(const std::string &file) {
   return "";
 }
 
-/** The zone database's spelling of a zone or link name (§9.8): the server
-    takes a name in any letter case (europe/berlin), the workers' databases
-    do not (MVP review JVMP-3). A name the database lacks stays as it is. */
+/** The zone files' spelling of a zone or link name (§9.8): the server
+    takes a name in any letter case (europe/berlin), the workers' zone data
+    does not (MVP review JVMP-3). A name the zone files lack stays as it is. */
 std::string database_spelling(std::string_view zone) {
-  try {
-    const std::chrono::tzdb &db = std::chrono::get_tzdb();
-    (void)db.locate_zone(zone);
-    return std::string(zone);
-  } catch (const std::exception &) {
-  }
-  const auto same = [zone](std::string_view name) {
-    return name.size() == zone.size() &&
-           std::equal(name.begin(), name.end(), zone.begin(), [](char a, char b) {
-             return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
-           });
-  };
-  try {
-    const std::chrono::tzdb &db = std::chrono::get_tzdb();
-    for (const auto &z : db.zones)
-      if (same(z.name())) return std::string(z.name());
-    for (const auto &l : db.links)
-      if (same(l.name())) return std::string(l.name());
-  } catch (const std::exception &) {
-  }
-  return std::string(zone);
+  std::string spelled = mle::tz::spelling(zone);
+  return spelled.empty() ? std::string(zone) : spelled;
 }
 
 std::atomic<uint64_t> g_zone_ids{0};
-
-/** Beyond this, a period of the zone data has no end on that side. */
-constexpr int64_t kFar = INT64_MAX / 4;
 
 // The C library's local time (SYSTEM without an IANA name).
 constexpr int64_t kDay = 86400;
@@ -202,7 +180,7 @@ std::string options_time_zone(std::string_view name) {
 
 bool TimeZone::set(std::string_view name) {
   m_id = ++g_zone_ids;
-  m_zone = nullptr;
+  m_zone.reset();
   m_libc = false;
   m_from = m_to = 0;
   m_offset = 0;
@@ -226,10 +204,9 @@ bool TimeZone::set(std::string_view name) {
     }
     name = system;
   }
-  try {
-    m_zone = std::chrono::locate_zone(database_spelling(name));  // a name in any letter case
-  } catch (const std::runtime_error &) {
-    // No such zone, or no zone data on this host: for SYSTEM the C library
+  m_zone = mle::tz::find(name);  // a name in any letter case
+  if (m_zone == nullptr) {
+    // No such zone, or no zone files on this host: for SYSTEM the C library
     // still converts.
     m_libc = !system.empty();
     return m_libc;
@@ -240,20 +217,16 @@ bool TimeZone::set(std::string_view name) {
 bool TimeZone::offset_at(int64_t instant, int64_t *offset) const {
   if (m_libc) return libc_offset(instant, offset);
   if (m_zone == nullptr) return false;
-  namespace ch = std::chrono;
-  *offset = m_zone->get_info(ch::sys_seconds{ch::seconds{instant}}).offset.count();
+  *offset = m_zone->offset_at(instant);
   return true;
 }
 
 bool TimeZone::period_at(int64_t instant, Period *p) const {
   if (m_zone != nullptr) {
-    namespace ch = std::chrono;
-    const ch::sys_info info = m_zone->get_info(ch::sys_seconds{ch::seconds{instant}});
-    const int64_t begin = info.begin.time_since_epoch().count();
-    const int64_t end = info.end.time_since_epoch().count();
-    p->begin = begin < -kFar ? INT64_MIN : begin;
-    p->end = end > kFar ? INT64_MAX : end;
-    p->offset = info.offset.count();
+    const mle::tz::Period period = m_zone->period_at(instant);
+    p->begin = period.begin;
+    p->end = period.end;
+    p->offset = period.offset;
     return true;
   }
   if (!m_libc) return false;

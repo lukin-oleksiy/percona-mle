@@ -2401,7 +2401,11 @@ already caches it). For
 C library's local time, caches them alike and applies §7.2's rules for
 repeated and skipped hours itself. The host reads the session's current
 zone only when it converts a TIMESTAMP, and compares it with the cached
-one by identity, not by name. The host uses the system's zone data;
+one by identity, not by name. The host uses the system's zone data: its
+compiled zone files (TZif, RFC 8536, in /usr/share/zoneinfo), which
+glibc reads and from which `mysql_tzinfo_to_sql` loads the server's time
+zone tables (not a parser of the zone data's source form, such as
+libstdc++'s, which differed from the compiled files for some zones);
 where the server's time zone tables differ from it, values near the
 transitions that differ are converted differently from the server's own
 conversions.

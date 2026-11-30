@@ -32,6 +32,7 @@
 #include <string>
 #include <vector>
 
+#include "mle/tzif.hpp"
 #include "time_zone.hpp"
 
 namespace mle_time_zone_unittest {
@@ -74,35 +75,38 @@ int64_t convert(TimeZone &zone, int64_t local) {
   return us / 1000000;
 }
 
+using Rules = std::shared_ptr<const mle::tz::Zone>;
+
+/** The zone files' zone (mle/tzif.hpp, itself checked against glibc in tzif-t). */
+Rules rules_of(const char *name) {
+  Rules rules = mle::tz::find(name);
+  EXPECT_NE(rules, nullptr) << name;
+  return rules;
+}
+
 /** §7.2 by the zone data, without a cache: a repeated local time is its
     first occurrence, a skipped one the instant of the change. */
-int64_t reference(const ch::time_zone *zone, int64_t local) {
-  const ch::local_info info = zone->get_info(ch::local_seconds{ch::seconds{local}});
-  switch (info.result) {
-    case ch::local_info::unique:
-    case ch::local_info::ambiguous:
-      return local - info.first.offset.count();
-    default:
-      return info.first.end.time_since_epoch().count();
-  }
+int64_t reference(const Rules &zone, int64_t local) {
+  const mle::tz::LocalInfo info = zone->local_info(local);
+  return info.kind == mle::tz::LocalInfo::kGap ? info.second.begin : local - info.first.offset;
 }
 
 /** Every step minutes over two years, and every minute of the three hours
     on each side of a transition, in order and then shuffled, through one
     TimeZone (its cached interval in use), against the reference. */
-void agrees_with(TimeZone &zone, const ch::time_zone *rules, int year,
+void agrees_with(TimeZone &zone, const Rules &rules, int year,
                  int step = 7) {
   std::vector<int64_t> locals;
   const int64_t first = local_of(year, 1, 1, 0), last = local_of(year + 2, 1, 1, 0);
   for (int64_t l = first; l < last; l += step * 60) locals.push_back(l);
-  for (ch::sys_seconds t{ch::seconds{first - 86400}};;) {
-    const ch::sys_info info = rules->get_info(t);
-    const int64_t change = info.end.time_since_epoch().count();
+  for (int64_t t = first - 86400;;) {
+    const mle::tz::Period period = rules->period_at(t);
+    const int64_t change = period.end;
     if (change > last) break;
-    for (int64_t l = change + info.offset.count() - 3 * kHour;
-         l < change + info.offset.count() + 3 * kHour; l += 60)
+    for (int64_t l = change + period.offset - 3 * kHour;
+         l < change + period.offset + 3 * kHour; l += 60)
       locals.push_back(l);
-    t = info.end;
+    t = period.end;
   }
   for (int pass = 0; pass < 2; pass++) {
     for (const int64_t l : locals) {
@@ -165,12 +169,9 @@ void vilnius_local(TimeZone &zone) {
   mle::Temporal t;
   ASSERT_TRUE(zone.local(utc_of(2024, 6, 1, 9) * 1000000 + 123456, &t));
   EXPECT_EQ(t.microsecond, 123456u);
-  const ch::time_zone *rules = ch::locate_zone("Europe/Vilnius");
+  const Rules rules = rules_of("Europe/Vilnius");
   for (int64_t at = utc_of(2024, 1, 1, 0); at < utc_of(2026, 1, 1, 0); at += 3593)
-    ASSERT_EQ(local_seconds(zone, at), rules->to_local(ch::sys_seconds{ch::seconds{at}})
-                                           .time_since_epoch()
-                                           .count())
-        << at;
+    ASSERT_EQ(local_seconds(zone, at), at + rules->offset_at(at)) << at;
 }
 
 TEST(MleTimeZone, Offset) {
@@ -189,7 +190,7 @@ TEST(MleTimeZone, NamedZoneAtTransitions) {
   vilnius_2024(zone);
   TimeZone fresh;
   ASSERT_TRUE(fresh.set("Europe/Vilnius"));
-  agrees_with(fresh, ch::locate_zone("Europe/Vilnius"), 2024);
+  agrees_with(fresh, rules_of("Europe/Vilnius"), 2024);
   TimeZone instants;
   ASSERT_TRUE(instants.set("Europe/Vilnius"));
   vilnius_local(instants);
@@ -203,19 +204,15 @@ TEST(MleTimeZone, NamedZonesAgreeWithTheZoneData) {
     SCOPED_TRACE(name);
     TimeZone zone;
     ASSERT_TRUE(zone.set(name));
-    agrees_with(zone, ch::locate_zone(name), 2010);
+    agrees_with(zone, rules_of(name), 2010);
   }
   TimeZone apia;
   ASSERT_TRUE(apia.set("Pacific/Apia"));
-  // The whole of 30 December 2011 was skipped: the instant of the change.
-  const ch::time_zone *apia_rules = ch::locate_zone("Pacific/Apia");
+  // The whole of 30 December 2011 was skipped: the instant of the change,
+  // 10:00 UTC on the 30th.
   const int64_t noon = local_of(2011, 12, 30, 12);
-  const ch::local_info skipped =
-      apia_rules->get_info(ch::local_seconds{ch::seconds{noon}});
-  ASSERT_EQ(skipped.result, ch::local_info::nonexistent);
-  EXPECT_EQ(convert(apia, noon), skipped.first.end.time_since_epoch().count());
-  EXPECT_EQ(convert(apia, local_of(2011, 12, 31, 0)),
-            skipped.first.end.time_since_epoch().count());
+  EXPECT_EQ(convert(apia, noon), utc_of(2011, 12, 30, 10));
+  EXPECT_EQ(convert(apia, local_of(2011, 12, 31, 0)), utc_of(2011, 12, 30, 10));
   TimeZone unknown;
   EXPECT_FALSE(unknown.set("Nowhere/Atlantis"));
 }
@@ -263,7 +260,7 @@ TEST_F(MleSystemZone, TransitionsFromTheCLibrary) {
   vilnius_2024(zone);
   TimeZone fresh;
   ASSERT_TRUE(fresh.set("SYSTEM"));
-  agrees_with(fresh, ch::locate_zone("Europe/Vilnius"), 2024, 61);
+  agrees_with(fresh, rules_of("Europe/Vilnius"), 2024, 61);
   TimeZone instants;
   ASSERT_TRUE(instants.set("SYSTEM"));
   vilnius_local(instants);

@@ -21,6 +21,7 @@ ADD_LIBRARY(mle_host STATIC
   launcher_protocol.cc
   worker.cc
   defaults.cc
+  tzif.cc
   )
 TARGET_INCLUDE_DIRECTORIES(mle_host PUBLIC ${PROJECT_SOURCE_DIR}/include)
 SET_TARGET_PROPERTIES(mle_host PROPERTIES POSITION_INDEPENDENT_CODE ON)

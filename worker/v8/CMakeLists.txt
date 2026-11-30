@@ -66,6 +66,7 @@ MYSQL_ADD_EXECUTABLE(mle_v8_worker
   modules.cc
   ../common/mailbox.cc
   ../common/result.cc
+  ../../host/tzif.cc
   ../bootstrap/seccomp.cc
   ${MLE_V8_JS_H}
   LINK_LIBRARIES ${MLE_LIBNODE}
