@@ -197,9 +197,16 @@ SET(CPACK_RPM_MLEV8_PACKAGE_REQUIRES
 SET(CPACK_RPM_MLEV8_PACKAGE_SUMMARY "Percona MLE: JavaScript stored programs on V8 (LANGUAGE JS)")
 SET(CPACK_RPM_MLETOOLS_PACKAGE_NAME percona-mle-tools)
 # No automatic dependencies (AUTOREQPROV OFF): the interpreter by name. Weak dependencies as
-# in the Debian package (CPack versions that do not know RECOMMENDS leave it out).
+# in the Debian package: Recommends. The CPack RPM of CMake 3.31 (Oracle Linux 10's) writes no
+# component's RECOMMENDS and drops it without a word (4.2 writes it); with such a CPack the
+# packages say Suggests, which it writes (dnf does not install a suggested package by itself).
 SET(CPACK_RPM_MLETOOLS_PACKAGE_REQUIRES "percona-mle-common = ${mle_rpm_ver}, python3")
 SET(CPACK_RPM_MLETOOLS_PACKAGE_RECOMMENDS "nodejs, npm, maven")
+FILE(STRINGS "${CMAKE_ROOT}/Modules/Internal/CPack/CPackRPM.cmake" mle_cpack_rpm_recommends
+  REGEX "_RPM_SPEC_HEADER URL REQUIRES SUGGESTS RECOMMENDS")
+IF(NOT mle_cpack_rpm_recommends)
+  SET(CPACK_RPM_MLETOOLS_PACKAGE_SUGGESTS "${CPACK_RPM_MLETOOLS_PACKAGE_RECOMMENDS}")
+ENDIF()
 SET(CPACK_RPM_MLESELINUX_PACKAGE_NAME percona-mle-selinux)
 SET(CPACK_RPM_MLESELINUX_PACKAGE_ARCHITECTURE noarch)
 SET(CPACK_RPM_MLESELINUX_PACKAGE_REQUIRES "selinux-policy-targeted")
