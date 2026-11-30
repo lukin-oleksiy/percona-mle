@@ -34,8 +34,9 @@
      and the --site directories (numpy, DBA packages); no site module, no bytecode writing
      (--pycache: bytecode the build made for code that is not beside its bytecode, as a build
      tree's linked sources); the built-in module _mlewire (module.cc); then
-     mle_cpython.worker.main(), which posts READY and serves. If Python or the worker's code
-     cannot start, the worker posts a failed READY with the reason (§2 step 5).
+     mle_cpython.worker.start(), which makes the Dispatcher, whose serve() posts READY and serves.
+     If Python or the worker's code cannot start, the worker posts a failed READY with the reason
+     (§2 step 5).
 
   --class is the launcher's name of the worker class, for READY's info. --message-mb: a host
   message of more MiB than this is not held but failed where it belongs (§5.3); 0, the default: as

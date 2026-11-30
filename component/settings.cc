@@ -585,13 +585,13 @@ bool register_settings() {
   if (reg("pool_prewarm", PLUGIN_VAR_STR,
           "What JVM workers prepare before a session needs them (pool workers, "
           "and workers started for a waiting session): none, or a comma list "
-          "of js (JavaScript, ~150 ms and ~20 MB per worker; without it a "
-          "worker sets JavaScript up on its first JavaScript call), python "
-          "(GraalPy started, ~1-5 s and ~355 MB), numpy (Python and numpy, "
-          "~570 MB; CPython workers import numpy; a kind without numpy skips "
-          "it) and vectors (the vector helper's kernels compiled, ~2 "
-          "CPU-seconds while a pool worker waits). See docs/prewarming.md. Can be changed while no session "
-          "holds a worker; restarts the engine.",
+          "of js (JavaScript; without it a worker sets JavaScript up on its "
+          "first JavaScript call), python (GraalPy started), numpy (Python "
+          "and numpy; CPython workers import numpy; a kind without numpy "
+          "skips it) and vectors (the vector helper's kernels compiled while "
+          "a pool worker waits). Each costs memory per worker and start time: "
+          "docs/prewarming.md. Can be changed while no session holds a "
+          "worker; restarts the engine.",
           check_prewarm, update_prewarm, &pool_prewarm, &g_pool_prewarm))
     return true;
 

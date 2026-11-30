@@ -302,8 +302,12 @@ bool start_locked(const Settings &s, std::string *error, std::string *info) {
   if (s.numpy_huge_pages == 2) {
     std::string why;
     options.numpy_huge_pages = mle::host_numpy_huge_pages_safe(&why);
-    log_info(std::string("mle.numpy_huge_pages = AUTO: numpy's huge pages ") +
-             (options.numpy_huge_pages ? "on" : "off") + ", " + why + " (exp note 77)");
+    // Off is worth a warning: numpy works markedly slower without huge pages, and the
+    // reason says how to turn them on. On is the expected case: information only.
+    if (options.numpy_huge_pages)
+      log_info("mle.numpy_huge_pages = AUTO: numpy's huge pages on, " + why);
+    else
+      log_warning("mle.numpy_huge_pages = AUTO: numpy's huge pages off, " + why);
   }
   options.pool_size = s.pool_size;
   options.vector_threads = s.vector_threads;
