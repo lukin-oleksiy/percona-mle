@@ -1106,11 +1106,17 @@ PyObject *init_mlewire() {
       {"MAX_TIMESTAMP", (long long)w::kMaxTimestamp},
       {"ZERO_TIMESTAMP", (long long)w::kZeroTimestamp},
   };
-  for (const auto &[name, value] : constants)
-    if (PyModule_Add(m, name, PyLong_FromLongLong(value)) != 0) {
+  // PyModule_AddObjectRef (Python 3.10), not PyModule_Add: that one is 3.13's, and the worker builds
+  // with the distribution's Python from 3.12 on (Oracle Linux 10 has 3.12).
+  for (const auto &[name, value] : constants) {
+    PyObject *number = PyLong_FromLongLong(value);
+    const int added = number == nullptr ? -1 : PyModule_AddObjectRef(m, name, number);
+    Py_XDECREF(number);
+    if (added != 0) {
       Py_DECREF(m);
       return nullptr;
     }
+  }
   if (PyModule_AddStringConstant(m, "LANGUAGE_TYPE", w::kLanguageType) != 0 ||
       PyModule_AddStringConstant(m, "LANGUAGE_TIME_ZONE", w::kLanguageTimeZone) != 0 ||
       PyModule_AddStringConstant(m, "LANGUAGE_OPTION", w::kLanguageOption) != 0) {
