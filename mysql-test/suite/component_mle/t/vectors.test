@@ -324,8 +324,8 @@ SET GLOBAL mle.vector_threads = DEFAULT;
 --echo # restarted above, so the next session's worker comes from the pool.
 SELECT @@mle.pool_prewarm;
 --source ../include/wait_for_pool.inc
-# The warm-up takes ~0.6 s after READY.
---sleep 5
+# The warm-up takes ~0.6 s after READY, more under load: until the workers are quiet.
+--source ../include/wait_workers_quiet.inc
 --connect (con1, localhost, root,,test)
 SELECT vec_warm();
 --disconnect con1
@@ -333,7 +333,7 @@ SELECT vec_warm();
 --source include/wait_until_count_sessions.inc
 SET GLOBAL mle.pool_prewarm = 'none';
 --source ../include/wait_for_pool.inc
---sleep 5
+--source ../include/wait_workers_quiet.inc
 --connect (con1, localhost, root,,test)
 SELECT vec_warm();
 --disconnect con1
