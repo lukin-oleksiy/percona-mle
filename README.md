@@ -143,8 +143,8 @@ Release builds (RelWithDebInfo): MLE `84bec41`, Percona Server 26.7.0 with js_la
 bench.py times statements in the server and reports the best of 5 runs after a warm-up; lower is better everywhere
 except requests per second.
 
-Against GraalVM 25.5.5 (the code before the update, `perf/regression.py` on the same machine): no case slower;
-Python routines with DECIMAL values 13–36 % faster.
+Against GraalVM 25.5.5 (the code before the update, `perf/regression.py` on the same machine, 26 Nov, 45 cases): no
+case slower; Python routines with DECIMAL values 13–36 % faster.
 
 Against the run of 29 Nov (`d1c48a2`, `perf/results/2026-11-29/`): the same within the spread between days. Since
 then `mle.numpy_huge_pages` (default `AUTO`) leaves numpy's huge pages on only where THP defrag is `defer` or
