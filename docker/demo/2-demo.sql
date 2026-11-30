@@ -27,6 +27,7 @@ $$;
 -- Three languages in one SELECT.
 SET @q = STRING_TO_VECTOR('[1.0, 0.1, 0.0, 0.1]');
 
+--@ expect red apple +\| +0\.993 \| +0\.927 \| 3 x Red Apple = 1\.50
 SELECT name, ROUND(py_cosine(embedding, @q), 3) AS similarity, js_norm(embedding) AS norm,
        java_offer(name, price, 3) AS offer
   FROM products ORDER BY similarity DESC LIMIT 4;
@@ -41,6 +42,7 @@ $$;
 
 CALL py_price_stats(@r);
 
+--@ expect "category": "fruit", "price": 0\.475
 SELECT @r AS median_price_per_category;
 
 -- A whole request in one CALL: Python recommends, Java books the order, JavaScript drives both.
@@ -76,6 +78,7 @@ $$;
 
 CALL js_shop(@q, 3, 2, @report);
 
+--@ expect 3 products recommended and ordered, 2 each: total 10\.30
 SELECT @report;
 
 SELECT r.rank_no, p.name, r.similarity, l.qty, l.amount
@@ -83,4 +86,5 @@ SELECT r.rank_no, p.name, r.similarity, l.qty, l.amount
   ORDER BY r.rank_no;
 
 -- All of it ran in one worker process: Python, Java and JavaScript share one runtime.
+--@ expect mle_workers +\| 1 
 SHOW GLOBAL STATUS WHERE Variable_name IN ('mle_sessions', 'mle_workers');

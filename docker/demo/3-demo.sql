@@ -4,6 +4,7 @@
 -- 50,000 embeddings of 768 dimensions. The ten nearest to one of them, in SQL, exactly and with HNSW:
 SET @q = (SELECT embedding FROM vecs WHERE id = 7);
 
+--@ same nearest
 SELECT GROUP_CONCAT(id) AS sql_exact FROM
   (SELECT id FROM vecs ORDER BY DISTANCE(embedding, @q, 'EUCLIDEAN') LIMIT 10) x;
 
@@ -33,6 +34,8 @@ CALL py_topk(@q, @graalpy);
 
 CALL cpy_topk(@q, @cpython);
 
+--@ same nearest
+--@ expect \|\s*(\S+)\s*\|\s*\1\s*\|
 SELECT @graalpy AS graalpy, @cpython AS cpython;
 
 -- MLE's vector library is written once in Java (SIMD, threads). From JavaScript:
@@ -61,6 +64,7 @@ $$;
 
 CALL py_related(@r);
 
+--@ expect 10000 rows: [0-9.]+ s, \d+ threads
 SELECT @r AS vector_library;
 
 -- The same with numpy on the CPython worker (one BLAS thread):
@@ -80,4 +84,5 @@ $$;
 
 CALL cpy_related(@r);
 
+--@ expect 10000 rows: [0-9.]+ s
 SELECT @r AS numpy_on_cpython;

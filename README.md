@@ -53,7 +53,7 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 | `mysql-test/suite/component_mle/` | the MTR suite: `t/` and `r/`; `include/` (requirements, and the scripts that run JavaScript tests on V8 and Python tests on CPython); `std_data/` (a package directory) |
 | `docs/` | `protocol.md`: the host–worker protocol, specification 1.0; `protocol-review.md`: its reviews, the differences from the code before it, the measurements; `limits.md`: known limits; `prewarming.md`: pools, pre-warming and worker reuse, for administrators |
 | `perf/` | `regression.py` (two builds side by side), `bench.py` (every runtime of one build), `mle_perf.py` (what they share), their SQL; `e2e/`: against the same logic in an application over a network; `results/`: published runs (JSON) |
-| `docker/` | the server + MLE image (`Dockerfile`), the DBA tools image (`Dockerfile.tools`, with a GraalPy launcher), compose, `run.sh` (start, SQL, status), `demo/` (the recorded demos' SQL) |
+| `docker/` | the server + MLE image (`Dockerfile`), the DBA tools image (`Dockerfile.tools`, with a GraalPy launcher), compose, `run.sh` (start, SQL, status), `demo/` (five demos: their SQL, `demo.sh` to check and show them, `HOWTO.md`) |
 | `packaging/` | the packages' scripts: `debian/`, `rpm/`, the AppArmor profiles (`apparmor/`), the SELinux policy (`selinux/`) |
 | `cmake/` | `packaging.cmake` (the packages: CPack, deb and rpm), `server.cmake` (building against a configured Percona Server tree), `mtr.sh.in` (the `mtr` wrapper of a build) |
 | `ci.sh` | builds and runs every test, with cgroups, Landlock and all workers required |

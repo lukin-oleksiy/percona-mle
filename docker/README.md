@@ -35,8 +35,9 @@ passwords reach docker through its environment and a label file, never its comma
       -e MYSQL_ROOT_PASSWORD -e MLE_APP_USER=app -e MLE_APP_PASSWORD --label-file <passwords> \
       percona-mle:dev
 
-`demo/` holds the SQL of five demos: `run.sh root --force < demo/N-setup.sql`, then `demo/N-demo.sql` as the
-application account (`run.sh sql`; its head says how).
+`demo/` holds five demos (`N-setup.sql` as root, `N-demo.sql` as the application account) and `demo/demo.sh`, which
+starts a container for them, checks that each works (`demo.sh check`) and shows one (`demo.sh run N --step`):
+`demo/HOWTO.md`.
 
 ## Publish
 
