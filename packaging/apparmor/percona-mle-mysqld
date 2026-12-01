@@ -23,3 +23,10 @@
   # The cgroup mysqld runs in: the workers' cgroups go below it.
   @{PROC}/@{pid}/cgroup r,
   @{sys}/fs/cgroup/** r,
+
+  # mle.numpy_huge_pages = AUTO reads the host's THP settings.
+  @{sys}/kernel/mm/transparent_hugepage/{enabled,defrag} r,
+  # The V8 worker's ICU data, if libnode has its own (/usr/share/node-22/icudata):
+  # mysqld looks for it, the worker cannot list /usr/share.
+  /usr/share/ r,
+  /usr/share/node*/ r,
