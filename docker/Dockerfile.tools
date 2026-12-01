@@ -21,6 +21,9 @@ RUN test -n "$GRAALVM_VERSION" && mkdir -p /opt/graalpy/build && cd /opt/graalpy
 COPY graalpy /usr/local/bin/graalpy
 RUN graalpy -m venv /opt/graalpy/venv && /opt/graalpy/venv/bin/graalpy -m pip --version
 
+# Its own title and description (the rest of the labels come from the server image).
+LABEL org.opencontainers.image.title="Percona Server for MySQL with MLE: package tools" \
+      org.opencontainers.image.description="mle_package with npm, Maven and GraalPy: installs JavaScript, Python and Java libraries into the package volume of a Percona Server for MySQL with MLE container"
 ENTRYPOINT ["/usr/local/mysql/lib/plugin/mle/mle_package", "--dir", "/var/lib/mysql-mle-packages", \
             "--graalpy", "/opt/graalpy/venv/bin/graalpy"]
 CMD ["list"]
