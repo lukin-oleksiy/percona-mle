@@ -10,6 +10,7 @@
 #   docker/build-image.sh [--tools] <server build> <mle build> [image tag]
 #
 # --tools also builds <image>-tools (mle_package with npm, Maven, GraalPy).
+# MLE_SOURCE_URL (environment) sets the image's source label (the repository URL).
 set -euo pipefail
 TOOLS=no
 if [ "${1:-}" = "--tools" ]; then TOOLS=yes; shift; fi
@@ -58,7 +59,23 @@ rm -rf "$CTX/stage/mysql-test" "$CTX/stage/man" "$CTX/stage/docs" \
 
 cp "$HERE/Dockerfile" "$HERE/my.cnf" "$HERE/mle-entrypoint.sh" "$CTX/"
 du -sh "$CTX/stage" "$MLE_DIR/jdk"
-docker build -t "$TAG" "$CTX"
+# Labels: the package version (0.1.0~rc1 -> 0.1.0-rc1), the commits of both builds' sources.
+rev() {
+  local r
+  r=$(git -C "$1" rev-parse --short=12 HEAD 2>/dev/null) || { echo unknown; return; }
+  git -C "$1" diff --quiet HEAD -- 2>/dev/null || r="$r-dirty"
+  echo "$r"
+}
+MLE_SRC=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$BUILD/CMakeCache.txt")
+SERVER_SRC=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$SERVER/CMakeCache.txt")
+MLE_VERSION=$(sed -n 's/^SET(MLE_VERSION "\([^"]*\)".*/\1/p' "$MLE_SRC/cmake/packaging.cmake" | tr '~' '-')
+docker build -t "$TAG" \
+  --build-arg MLE_VERSION="${MLE_VERSION:-unknown}" \
+  --build-arg MLE_REVISION="$(rev "$MLE_SRC")" \
+  --build-arg SERVER_REVISION="$(rev "$SERVER_SRC")" \
+  --build-arg MLE_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --build-arg MLE_SOURCE_URL="${MLE_SOURCE_URL:-}" \
+  "$CTX"
 
 if [ "$TOOLS" = yes ]; then
   VERSION=$(sed -n 's:.*<graalvm.version>\(.*\)</graalvm.version>.*:\1:p' "$HERE/../worker/pom.xml")

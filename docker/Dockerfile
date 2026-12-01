@@ -38,5 +38,20 @@ RUN mkdir -p /var/lib/mysql /var/run/mysqld /var/lib/mysql-mle-packages \
 
 VOLUME ["/var/lib/mysql", "/var/lib/mysql-mle-packages"]
 EXPOSE 3306
+
+# OCI labels (Docker Hub shows them); without them the image inherits ubuntu's.
+# build-image.sh passes the version (cmake/packaging.cmake), the MLE commit, the
+# server commit and, if MLE_SOURCE_URL is set, the source repository.
+ARG MLE_VERSION=unknown MLE_REVISION=unknown SERVER_REVISION=unknown MLE_CREATED= MLE_SOURCE_URL=
+LABEL org.opencontainers.image.title="Percona Server for MySQL with MLE" \
+      org.opencontainers.image.description="Percona Server for MySQL with the Multi-Language Engine (component_mle): stored functions and procedures in JavaScript, Python and Java" \
+      org.opencontainers.image.vendor="Percona" \
+      org.opencontainers.image.licenses="GPL-2.0-only" \
+      org.opencontainers.image.version="$MLE_VERSION" \
+      org.opencontainers.image.revision="$MLE_REVISION" \
+      org.opencontainers.image.created="$MLE_CREATED" \
+      org.opencontainers.image.source="$MLE_SOURCE_URL" \
+      org.opencontainers.image.base.name="ubuntu:26.04" \
+      com.percona.server.revision="$SERVER_REVISION"
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/mle-entrypoint.sh"]
 CMD ["mysqld"]
