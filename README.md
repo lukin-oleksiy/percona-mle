@@ -15,7 +15,7 @@ worker:
 
 | Worker | `LANGUAGE` | Runtime | For |
 |---|---|---|---|
-| JVM worker | `JAVASCRIPT` (Oracle MySQL compatible), `PYTHON`, `JAVA` | GraalVM: GraalJS, GraalPy, Java | all three languages, calls between them (polyglot), libraries shared across languages, the built-in vector and statistics library (`com.percona.mle.api`) |
+| JVM worker | `JAVASCRIPT` (Oracle MySQL compatible), `PYTHON`, `JAVA` | GraalVM: GraalJS, GraalPy, Java | all three languages, calls between them (polyglot), libraries shared across languages, the built-in vector and statistics library (`com.percona.mle.vectors`, `com.percona.mle.stats`) |
 | CPython worker | `CPYTHON` | the distribution's CPython (3.12+) with numpy | Python with little memory and a fast start |
 | V8 worker | `JS` | the distribution's libnode (V8) | JavaScript with little memory and a fast start; the language name js_lang uses |
 
@@ -41,12 +41,11 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 | `host/` | `mle_host`, the host library linked into the component (also the tests and the harness): the host side of the host–worker protocol (`worker.cc`), its codec, the client of the launcher and the launcher's own protocol, the default set-up of each worker class (`defaults.cc`), the reader of the compiled zone files (`tzif.cc`) |
 | `include/mle/` | the host library's headers: the protocol's constants (`protocol.h`), messages and values, workers, the launcher, the installed layout |
 | `launcher/` | `mle_launcher`, the process that starts every worker: mailbox and socket per worker, warm pools, clone, Landlock, rlimits, the cgroup leaf with its limits (`cgroup.cc`), exits and OOM kills reported to mysqld |
-| `worker/` | the workers. Its own files build the JVM worker's Java part (Maven, `pom.xml`): `mle-worker.jar`, the AOT cache, the GraalPy venv with numpy (`python/pom.xml`) |
-| `worker/bootstrap/` | `mle_worker`, the JVM worker's executable: the seccomp filter (every worker kind installs it), then the JVM through JNI on a thread with a known stack |
-| `worker/src/main/java/com/percona/mle/` | the JVM worker's Java code: `worker/` (protocol, dispatcher, GraalJS, GraalPy and Java routines, libraries, Oracle's JavaScript rules), `sql/` (the SQL API of routines), `api/` (the vector and statistics library) |
+| `worker/graalvm/` | the GraalVM worker (GraalJS, GraalPy, Java): `mle_worker`, its executable (`main.cc`: the seccomp filter, then the JVM through JNI on a thread with a known stack), and its Java part, built with Maven (`pom.xml`): `mle-worker.jar`, the AOT cache, the GraalPy venv with numpy (`python/pom.xml`) |
+| `worker/graalvm/src/main/java/com/percona/mle/` | the GraalVM worker's Java code: `worker/` (protocol, dispatcher, GraalJS, GraalPy and Java routines, libraries, Oracle's JavaScript rules), `api/` (the host API of routines: `Mle`, `MleSql`), `sql/` (the SQL API of routines), `vectors/` and `stats/` (the built-in vector and statistics library), `internal/` (their shared engine: kernels, threads, guest arrays; guests cannot look it up) |
 | `worker/cpython/` | `mle_cpython_worker`, the CPython worker: the embedding and the `_mlewire` extension in C++, the dispatcher and SQL API in Python (`python/mle_cpython/`) |
 | `worker/v8/` | `mle_v8_worker`, the V8 worker on the distribution's libnode: C++ (values, modules, the worker) and the JavaScript it embeds (`api.js`, `sql.js`) |
-| `worker/common/` | C++ shared by the native workers (CPython, V8): the mailbox, the wire reader and writer, the statements of §10.1, the RESULT writer |
+| `worker/common/` | C++ shared by the workers: the seccomp filter every worker kind installs (`seccomp.cc`); for the native workers (CPython, V8) the mailbox, the wire reader and writer, the statements of §10.1, the RESULT writer |
 | `tools/` | `mle_package` (the DBA's tool for npm, PyPI and Maven packages), `mle_aot_cache` (makes the AOT cache at install) |
 | `harness/` | `mle_harness`, a command-line driver for workers without mysqld (development: start-up, calls, memory) |
 | `unittest/` | GoogleTest tests (14 binaries with all workers built: codec, launcher, protocol, conformance of all workers, failures, each worker kind, the zone files' reader), `mle_test_worker` (a scripted worker for protocol tests), `mle_proto_scripts` |
@@ -63,7 +62,7 @@ mysqld loads `component_mle`, which uses the host library to talk to workers; th
 Needs: a configured and built Percona Server (with the language router and its unit tests), a GraalVM Community
 JDK 25 (`MLE_JAVA_HOME`, default `$JAVA_HOME`), Maven, network access to Maven Central, the GraalPy wheel index and, for the CPython worker, PyPI.
 MLE uses GraalVM 25.6.5.1: the GraalJS, GraalPy and polyglot jars of that version (`graalvm.version` in
-`worker/pom.xml` and `worker/python/pom.xml`), on the matching GraalVM Community JDK 25.0.5.1. The last commit
+`worker/graalvm/pom.xml` and `worker/graalvm/python/pom.xml`), on the matching GraalVM Community JDK 25.0.5.1. The last commit
 on GraalVM 25.5.5.0.3 is tagged `graalvm-25.5.5.0.3`.
 
     cmake -G Ninja -S percona-mle -B BUILD-mle \
@@ -85,7 +84,7 @@ once. The build installs numpy
 (`MLE_CPYTHON_NUMPY`, default `numpy==2.4.4`) from PyPI into `cpython/site-packages`. In a build tree the
 worker's Python code (`worker/cpython/python`) is linked, not copied: an edit needs no build, the next worker
 reads it. Not on CPython: Java and JavaScript routines, cross-language libraries and the GraalVM-only helpers
-(`com.percona.mle.api`: Stats, Vectors, Frame).
+(`com.percona.mle.stats`: Stats, Frame; `com.percona.mle.vectors`: Vectors, VectorSet).
 
 **The V8 worker** (`-DMLE_V8=ON`, the default when V8's headers and libnode are found, e.g. `libnode-dev` or
 `nodejs-devel`): `mle_v8_worker` runs `LANGUAGE JS` on the distribution's libnode; V8 itself is not built here. A

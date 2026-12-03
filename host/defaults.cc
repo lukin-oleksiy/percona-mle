@@ -161,11 +161,11 @@ ClassConfig jvm_worker_class(const Layout &layout, const JvmClassOptions &o) {
       // call in a worker then waits less for the JIT (0.9 -> 0.6 s, related
       // items 10k x 768), with the same speed once compiled.
       "-XX:CompileCommand=quiet",
-      "-XX:CompileCommand=dontinline,com.percona.mle.api.VectorEngine::tile*",
-      "-XX:CompileCommand=dontinline,com.percona.mle.api.VectorEngine::offer*",
-      "-XX:CompileCommand=dontinline,com.percona.mle.api.VectorEngine::row*",
+      "-XX:CompileCommand=dontinline,com.percona.mle.internal.VectorEngine::tile*",
+      "-XX:CompileCommand=dontinline,com.percona.mle.internal.VectorEngine::offer*",
+      "-XX:CompileCommand=dontinline,com.percona.mle.internal.VectorEngine::row*",
       // ThreadWatch: the thread containers list virtual threads too (also
-      // in the AOT cache's options, worker/CMakeLists.txt, mle_aot_cache).
+      // in the AOT cache's options, worker/graalvm/CMakeLists.txt, mle_aot_cache).
       "--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED",
       // The worker's memory watcher forces GCs below this limit (exp note 30).
       "-Dmle.memoryMax=" + std::to_string(o.memory_max),

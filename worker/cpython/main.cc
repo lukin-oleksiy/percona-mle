@@ -27,7 +27,7 @@
   Started by mle_launcher like mle_worker: Landlock, the cgroup and the descriptors (3 = mailbox,
   4 = control socket) are in place. Here:
   1. PR_SET_DUMPABLE 0 unless --dumpable;
-  2. the seccomp filter of mle_worker (worker/bootstrap/seccomp.cc), before any Python code runs;
+  2. the seccomp filter of mle_worker (worker/common/seccomp.cc), before any Python code runs;
   3. the mailbox and the control thread (§2 steps 3 and 4);
   4. CPython with an isolated configuration: sys.path = the standard library this program was
      built for (MLE_PYTHON_STDLIB, MLE_PYTHON_DYNLOAD), --code (the worker's package mle_cpython)
@@ -56,7 +56,7 @@
 #include <string_view>
 #include <vector>
 
-#include "bootstrap.hpp"
+#include "common/seccomp.hpp"
 #include "codec.hpp"
 #include "mailbox.hpp"
 #include "module.hpp"

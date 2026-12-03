@@ -78,7 +78,7 @@ docker build -t "$TAG" \
   "$CTX"
 
 if [ "$TOOLS" = yes ]; then
-  VERSION=$(sed -n 's:.*<graalvm.version>\(.*\)</graalvm.version>.*:\1:p' "$HERE/../worker/pom.xml")
+  VERSION=$(sed -n 's:.*<graalvm.version>\(.*\)</graalvm.version>.*:\1:p' "$HERE/../worker/graalvm/pom.xml")
   # <name>-tools:<tag>. The tag follows the last colon of the last path
   # component (a colon before that is a registry's port); none: latest.
   case "${TAG##*/}" in

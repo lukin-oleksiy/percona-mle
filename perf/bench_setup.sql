@@ -317,7 +317,7 @@ CREATE PROCEDURE java_related(OUT r TEXT) LANGUAGE JAVA AS $$
         (t1 - t0) / 1e9, (t2 - t1) / 1e9, check, Vectors.threads());
 $$;
 CREATE PROCEDURE gjs_related(OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors')
+  const V = Java.type('com.percona.mle.vectors.Vectors')
   const t0 = Date.now()
   const s = V.load('SELECT id, embedding FROM items ORDER BY id')
   const t1 = Date.now()
@@ -329,7 +329,7 @@ CREATE PROCEDURE gjs_related(OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
 $$;
 CREATE PROCEDURE py_related(OUT r TEXT) LANGUAGE PYTHON AS $$
     import java, json, time
-    V = java.type('com.percona.mle.api.Vectors')
+    V = java.type('com.percona.mle.vectors.Vectors')
     t0 = time.perf_counter()
     s = V.load('SELECT id, embedding FROM items ORDER BY id')
     t1 = time.perf_counter()

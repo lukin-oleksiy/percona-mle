@@ -1,5 +1,5 @@
 #
-# component_mle: the vector helper com.percona.mle.api.Vectors (exp design
+# component_mle: the vector helper com.percona.mle.vectors.Vectors (exp design
 # note 33): dot, cosine, distance, the k nearest rows (one query, a batch,
 # all pairs) with SIMD and threads (mle.vector_threads), VectorSet from SQL,
 # from Java, JavaScript and Python; KILL; results independent of threads.

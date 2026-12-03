@@ -37,7 +37,7 @@ INPUT                  = @MLE_SOURCE_DIR@/REVIEWING.md \
                          @MLE_SOURCE_DIR@/host \
                          @MLE_SOURCE_DIR@/component \
                          @MLE_SOURCE_DIR@/launcher \
-                         @MLE_SOURCE_DIR@/worker/bootstrap \
+                         @MLE_SOURCE_DIR@/worker/graalvm/main.cc \
                          @MLE_SOURCE_DIR@/worker/common \
                          @MLE_SOURCE_DIR@/worker/cpython \
                          @MLE_SOURCE_DIR@/worker/v8 \

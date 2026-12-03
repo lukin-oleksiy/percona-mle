@@ -93,8 +93,8 @@ r[0] = String.join("\n",
     "scores of row 1: " + String.format("%.3f %.3f", p.transform(f)[0][0], p.transform(f)[1][0]));
 $$;
 CREATE PROCEDURE js_models(OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const S = Java.type('com.percona.mle.api.Stats');
-  const V = Java.type('com.percona.mle.api.Vectors');
+  const S = Java.type('com.percona.mle.stats.Stats');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
   const out = [];
   const m = S.ols([3, 5, 7.1, 8.9, 11], [[1, 2, 3, 4, 5], [0, 1, 0, 1, 0]]);
   out.push(`ols: ${Array.from(m.coefficients()).map(v => v.toFixed(4))} r2 ${m.r2().toFixed(5)}`);
@@ -108,8 +108,8 @@ $$;
 CREATE PROCEDURE py_models(OUT r TEXT) LANGUAGE PYTHON AS $$
     import java
     import numpy as np
-    S = java.type('com.percona.mle.api.Stats')
-    V = java.type('com.percona.mle.api.Vectors')
+    S = java.type('com.percona.mle.stats.Stats')
+    V = java.type('com.percona.mle.vectors.Vectors')
     out = []
     X = np.array([[1.0, 0.0], [2.0, 1.0], [3.0, 0.0], [4.0, 1.0], [5.0, 0.0]])
     m = S.ols(np.array([3.0, 5.0, 7.1, 8.9, 11.0]), X)

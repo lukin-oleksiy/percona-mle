@@ -127,8 +127,8 @@ b.append("dbsf: ").append(Matches.blend(new Matches[] {text, vec}, new double[] 
 return b.toString();
 $$;
 CREATE PROCEDURE js_vectors_more(OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors');
-  const M = Java.type('com.percona.mle.api.Matches');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
+  const M = Java.type('com.percona.mle.vectors.Matches');
   const set = V.load("SELECT id, v, cat FROM q_items WHERE id < 2000");
   const q = new Float32Array(set.vector(10));
   const out = [];
@@ -146,7 +146,7 @@ $$;
 CREATE PROCEDURE py_vectors_more(OUT r TEXT) LANGUAGE PYTHON AS $$
     import java
     import numpy as np
-    V = java.type('com.percona.mle.api.Vectors')
+    V = java.type('com.percona.mle.vectors.Vectors')
     s = V.loadQuantized('int8', 'SELECT id, v, cat FROM q_items WHERE id < 2000')
     full = V.load('SELECT id, v, cat FROM q_items WHERE id < 2000')
     q = np.array(full.vector(42), dtype=np.float32)

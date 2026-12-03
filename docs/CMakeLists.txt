@@ -31,7 +31,7 @@ ENDIF()
 # Javadoc with the worker's dependencies (the jars Maven copied for mle-worker.jar) on the class path.
 LIST(APPEND docs_commands
   COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/javadoc.sh ${MLE_JAVA_HOME}/bin/javadoc ${MLE_DOCS_DIR}/java
-    ${PROJECT_SOURCE_DIR}/worker/src/main/java ${PROJECT_BINARY_DIR}/worker/maven/deps)
+    ${PROJECT_SOURCE_DIR}/worker/graalvm/src/main/java ${PROJECT_BINARY_DIR}/worker/graalvm/maven/deps)
 
 ADD_CUSTOM_TARGET(mle_docs
   ${docs_commands}

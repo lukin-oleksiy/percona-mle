@@ -140,7 +140,7 @@ r[0] = String.join("\n",
     "mad of a column: " + f.mad("v"));
 $$;
 CREATE PROCEDURE js_series(OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const S = Java.type('com.percona.mle.api.Stats');
+  const S = Java.type('com.percona.mle.stats.Stats');
   const f = S.load("SELECT ts, sensor, v FROM readings WHERE sensor = 'a'");
   const out = [];
   out.push(`per 5 minutes: ${f.bucket('ts', '5 minutes').groupBy('ts').mean('v')}`);
@@ -157,7 +157,7 @@ $$;
 CREATE PROCEDURE py_series(OUT r TEXT) LANGUAGE PYTHON AS $$
     import java
     import numpy as np
-    S = java.type('com.percona.mle.api.Stats')
+    S = java.type('com.percona.mle.stats.Stats')
     f = S.load("SELECT ts, sensor, v FROM readings")
     out = []
     out.append('per hour and sensor: %s' % f.bucket('ts', '1 HOUR').groupBy('sensor').count())

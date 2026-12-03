@@ -193,7 +193,7 @@ public final class Rerank {
   }
 
   /**
-   * The dot product, chosen once: MLE's SIMD vector helper (com.percona.mle.api.Vectors.dot) inside MLE, the
+   * The dot product, chosen once: MLE's SIMD vector helper (com.percona.mle.vectors.Vectors.dot) inside MLE, the
    * external application's Vector API version (e2e.SimdDot) outside, else a plain loop. The same SIMD speed on both
    * sides: the comparison measures where the code runs, not how well it is written.
    */
@@ -201,7 +201,7 @@ public final class Rerank {
 
   private static MethodHandle pickDot() {
     MethodType t = MethodType.methodType(float.class, float[].class, float[].class);
-    for (String c : new String[] {"com.percona.mle.api.Vectors", "e2e.SimdDot"}) {
+    for (String c : new String[] {"com.percona.mle.vectors.Vectors", "e2e.SimdDot"}) {
       try {
         return MethodHandles.publicLookup().findStatic(Class.forName(c), "dot", t);
       } catch (ReflectiveOperationException | LinkageError e) {
@@ -228,7 +228,7 @@ public final class Rerank {
   public static String dotKind() {
     if (DOT == null) return "scalar";
     try {
-      Class.forName("com.percona.mle.api.Vectors");
+      Class.forName("com.percona.mle.vectors.Vectors");
       return "mle-vectors";
     } catch (ClassNotFoundException e) {
       return "vector-api";

@@ -466,15 +466,43 @@ TEST_F(MleJavaWorker, CompileAndEntryErrors) {
             u(Outcome::kGuestError));
   EXPECT_NE(error_of(res).find("must be public"), std::string::npos)
       << error_of(res);
-  // Routines cannot see the worker's internals.
+  // Routines cannot see the worker's internals: javac does not see them, so the routine fails at
+  // CREATE (not at each CALL)...
   EXPECT_EQ(prepare(*s_host, 305, "I.f",
                     "public class I { public static String f() { return "
                     "com.percona.mle.worker.Main.class.getName(); } }",
                     {}, type(Tag::kString), &res),
-            0u);
-  EXPECT_EQ(s_host->call(305, {}, &res), u(Outcome::kGuestError));
-  EXPECT_NE(error_of(res).find("NoClassDefFoundError"), std::string::npos)
+            u(Outcome::kGuestError));
+  EXPECT_NE(error_of(res).find("package com.percona.mle.worker does not exist"),
+            std::string::npos)
       << error_of(res);
+  // ... nor the engine of the vector and statistics library, by name or by import...
+  EXPECT_EQ(prepare(*s_host, 306, "E.f",
+                    "public class E { public static String f() { return "
+                    "com.percona.mle.internal.VectorEngine.class.getName(); } }",
+                    {}, type(Tag::kString), &res),
+            u(Outcome::kGuestError));
+  EXPECT_NE(error_of(res).find("package com.percona.mle.internal does not exist"),
+            std::string::npos)
+      << error_of(res);
+  EXPECT_EQ(prepare(*s_host, 308, "F.f",
+                    "import com.percona.mle.internal.*;\n"
+                    "public class F { public static String f() { return "
+                    "LibraryAccess.class.getName(); } }",
+                    {}, type(Tag::kString), &res),
+            u(Outcome::kGuestError));
+  EXPECT_NE(error_of(res).find("does not exist"), std::string::npos) << error_of(res);
+  // ... but they see the library.
+  ASSERT_EQ(prepare(*s_host, 307, "L.f",
+                    "public class L { public static String f() { return "
+                    "com.percona.mle.vectors.Vectors.class.getName() + ' ' + "
+                    "com.percona.mle.stats.Stats.class.getName(); } }",
+                    {}, type(Tag::kString), &res),
+            0u)
+      << error_of(res);
+  ASSERT_EQ(s_host->call(307, {}, &res), 0u) << error_of(res);
+  EXPECT_EQ(*res.ret, Value::string("com.percona.mle.vectors.Vectors "
+                                    "com.percona.mle.stats.Stats"));
 }
 
 TEST_F(MleJavaWorker, ExceptionsAndConsole) {

@@ -552,7 +552,7 @@ bool register_settings() {
   vector_threads.max_val = kVectorThreadsMax;
   vector_threads.blk_sz = 0;
   if (reg("vector_threads", PLUGIN_VAR_INT | PLUGIN_VAR_UNSIGNED,
-          "Threads the vector helper (com.percona.mle.api.Vectors) may use for "
+          "Threads the vector helper (com.percona.mle.vectors.Vectors) may use for "
           "one call in a worker, at most the number of CPUs; 1: no threads. "
           "Can be changed while no session holds a worker; restarts the "
           "engine.",

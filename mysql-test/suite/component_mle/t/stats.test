@@ -1,5 +1,5 @@
 --echo #
---echo # component_mle: the statistics helper com.percona.mle.api.Stats (exp note
+--echo # component_mle: the statistics helper com.percona.mle.stats.Stats (exp note
 --echo # 54): what MySQL has no SQL for (percentiles, median, mode, summary,
 --echo # histogram, correlation, covariance, linear regression with p-values,
 --echo # z-scores, outliers, ranks), on columns and on a Frame from SQL, per group;
@@ -140,7 +140,7 @@ r[0] = String.join("\n",
     "as text: " + t);
 $$;
 CREATE PROCEDURE js_stats(OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const S = Java.type('com.percona.mle.api.Stats');
+  const S = Java.type('com.percona.mle.stats.Stats');
   const t = S.load('SELECT region, price, qty FROM sales ORDER BY id');
   const out = [];
   out.push(`median per region: ${t.groupBy('region').median('price')}`);
@@ -158,7 +158,7 @@ $$;
 CREATE PROCEDURE py_stats(OUT r TEXT) LANGUAGE PYTHON AS $$
     import java
     import numpy as np
-    S = java.type('com.percona.mle.api.Stats')
+    S = java.type('com.percona.mle.stats.Stats')
     t = S.load('SELECT region, price, qty FROM sales ORDER BY id')
     out = []
     out.append('q90 per region: %s' % t.groupBy('region').quantile('price', 0.9))
@@ -231,11 +231,11 @@ SELECT @py AS python;
 DELIMITER |;
 CREATE PROCEDURE price_medians(OUT r TEXT) READS SQL DATA LANGUAGE PYTHON AS $$
     import java
-    Stats = java.type('com.percona.mle.api.Stats')
+    Stats = java.type('com.percona.mle.stats.Stats')
     r = str(Stats.load('SELECT region, price FROM sales').groupBy('region').median('price'))
 $$|
 CREATE FUNCTION quick_stats() RETURNS TEXT LANGUAGE JAVASCRIPT AS $$
-  const S = Java.type('com.percona.mle.api.Stats')
+  const S = Java.type('com.percona.mle.stats.Stats')
   const x = [4, 1, null, 3, 2, 50]
   const lr = S.linregress([1, 2, 3, 4], [2, 4.1, 5.9, 8.2])
   return `median ${S.median(x)}, iqr ${S.iqr(x)}, slope ${lr.slope().toFixed(2)} ` +

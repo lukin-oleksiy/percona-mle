@@ -72,7 +72,7 @@ struct Settings {
       0 OFF, 1 ON, 2 AUTO (by the host's THP settings). */
   uint32_t numpy_huge_pages = 2;
   uint32_t pool_size = 2;
-  /** Threads of the vector helper (com.percona.mle.api.Vectors) per worker. */
+  /** Threads of the vector helper (com.percona.mle.vectors.Vectors) per worker. */
   uint32_t vector_threads = 4;
   /** A JVM worker with GraalPy set up, idle this long in its session,
       gives memory back (mle.idle_trim_ms); 0: never. */

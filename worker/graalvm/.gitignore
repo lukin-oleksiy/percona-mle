@@ -1,0 +1,3 @@
+# A manual "mvn package" without -Dmle.build.dir writes here (python/pom.xml: python/target/).
+/target/
+/python/target/

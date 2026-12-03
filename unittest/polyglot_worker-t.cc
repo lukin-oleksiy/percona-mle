@@ -467,6 +467,43 @@ TEST_F(MlePolyglotWorker, CrossLanguage) {
                     {}, type(Tag::kString), &res),
             0u);
   EXPECT_EQ(s_host->call(603, {}, &res), u(Outcome::kGuestError));
+  // So does the engine of the vector and statistics library (public for its packages only)...
+  ASSERT_EQ(prepare(*s_host, 604, "js", "f",
+                    "function f() { return "
+                    "Java.type('com.percona.mle.internal.VectorEngine').toString(); }",
+                    {}, type(Tag::kString), &res),
+            0u);
+  EXPECT_EQ(s_host->call(604, {}, &res), u(Outcome::kGuestError));
+  // ... while the library itself is there.
+  ASSERT_EQ(prepare(*s_host, 605, "js", "f",
+                    "function f() { return "
+                    "Java.type('com.percona.mle.vectors.Vectors').dot([1, 2], [3, 4]); }",
+                    {}, type(Tag::kF64), &res),
+            0u)
+      << error_of(res);
+  ASSERT_EQ(s_host->call(605, {}, &res), 0u) << error_of(res);
+  EXPECT_EQ(*res.ret, Value::f64(11));
+  // The members the engine and the other package use are not public (LibraryAccess): a guest can
+  // neither build a Matches unchecked nor call Pca.ofRows; it uses Matches.of and Vectors.pca.
+  ASSERT_EQ(prepare(*s_host, 606, "js", "f",
+                    "function f() { const M = Java.type('com.percona.mle.vectors.Matches');"
+                    " try { new M([5], [1.0], [7], false); return 'constructed'; }"
+                    " catch (e) { return 'refused'; } }",
+                    {}, type(Tag::kString), &res),
+            0u)
+      << error_of(res);
+  ASSERT_EQ(s_host->call(606, {}, &res), 0u) << error_of(res);
+  EXPECT_EQ(*res.ret, Value::string("refused"));
+  ASSERT_EQ(prepare(*s_host, 607, "js", "f",
+                    "function f() { const P = Java.type('com.percona.mle.stats.Pca');"
+                    " const V = Java.type('com.percona.mle.vectors.Vectors');"
+                    " const p = V.pca([[1, 2], [2, 4], [3, 7]], 1);"
+                    " return typeof P.ofRows + ' ' + p.components().length; }",
+                    {}, type(Tag::kString), &res),
+            0u)
+      << error_of(res);
+  ASSERT_EQ(s_host->call(607, {}, &res), 0u) << error_of(res);
+  EXPECT_EQ(*res.ret, Value::string("undefined 1"));
 }
 
 TEST_F(MlePolyglotWorker, NumpyInPythonAndFromJava) {

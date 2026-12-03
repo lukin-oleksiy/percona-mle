@@ -1,5 +1,5 @@
 --echo #
---echo # component_mle: the vector helper com.percona.mle.api.Vectors (exp design
+--echo # component_mle: the vector helper com.percona.mle.vectors.Vectors (exp design
 --echo # note 33): dot, cosine, distance, the k nearest rows (one query, a batch,
 --echo # all pairs) with SIMD and threads (mle.vector_threads), VectorSet from SQL,
 --echo # from Java, JavaScript and Python; KILL; results independent of threads.
@@ -127,7 +127,7 @@ CREATE PROCEDURE java_near_vec(IN q VECTOR(8), IN metric TEXT, OUT r TEXT) LANGU
 r[0] = Arrays.toString(Vectors.load("SELECT id, v FROM items WHERE id > ?", 0L).nearest(q, 3, metric).ids());
 $$;
 CREATE PROCEDURE js_near(IN id BIGINT, IN metric TEXT, OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
   const s = V.load('SELECT id, v FROM items ORDER BY id');
   const m = s.nearestTo(id, 3, metric);
   const ids = [];
@@ -135,41 +135,41 @@ CREATE PROCEDURE js_near(IN id BIGINT, IN metric TEXT, OUT r TEXT) LANGUAGE JAVA
   r = `${s} [${ids.join(', ')}]`;
 $$;
 CREATE PROCEDURE js_near_vec(IN q VECTOR(8), IN metric TEXT, OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
   r = String(V.load('SELECT id, v FROM items').nearest(q, 3, metric));
 $$;
 CREATE PROCEDURE js_related(OUT r TEXT) LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
   const all = V.load('SELECT id, v FROM items').related(2, 'dot');
   r = `${all.length} results; id 1: ${all[0]}`.replace(/"score": [-0-9.eE]+/g, '"score": S');
 $$;
 CREATE FUNCTION js_inline(metric TEXT) RETURNS TEXT LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
   const rows = [new Float32Array([1, 0]), new Float32Array([0, 1]), new Float32Array([1, 1])];
   const m = V.nearest(new Float32Array([2, 1]), rows, 2, metric);
   return `${m.index(0)} ${m.index(1)} dot ${V.dot(new Float32Array([1, 2]), new Float32Array([3, 4]))}`;
 $$;
 CREATE PROCEDURE py_near(IN id BIGINT, IN metric TEXT, OUT r TEXT) LANGUAGE PYTHON AS $$
     import java
-    V = java.type('com.percona.mle.api.Vectors')
+    V = java.type('com.percona.mle.vectors.Vectors')
     s = V.load('SELECT id, v FROM items ORDER BY id')
     m = s.nearestTo(id, 3, metric)
     r = '%s [%s]' % (s, ', '.join(str(m.id(i)) for i in range(m.size())))
 $$;
 CREATE PROCEDURE py_near_vec(IN q VECTOR(8), IN metric TEXT, OUT r TEXT) LANGUAGE PYTHON AS $$
     import java
-    V = java.type('com.percona.mle.api.Vectors')
+    V = java.type('com.percona.mle.vectors.Vectors')
     m = V.load('SELECT id, v FROM items').nearest(q, 3, metric)
     r = '[%s]' % ', '.join(str(i) for i in m.ids())
 $$;
 CREATE FUNCTION py_inline() RETURNS TEXT LANGUAGE PYTHON AS $$
     import java
-    V = java.type('com.percona.mle.api.Vectors')
+    V = java.type('com.percona.mle.vectors.Vectors')
     m = V.nearest([2.0, 1.0], [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]], 2, 'euclidean')
     return '%d %d %.4f' % (m.index(0), m.index(1), m.score(0))
 $$;
 CREATE FUNCTION js_bad_metric() RETURNS TEXT LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
   try { V.nearest(new Float32Array([1]), [new Float32Array([1])], 1, 'manhattan'); return 'no error'; }
   catch (e) { return e.message; }
 $$;
@@ -204,8 +204,8 @@ r[0] = s + " id " + s.id(0) + "; DECIMAL ids " + d.id(0) + ", " + d.id(1);
 $$;
 -- A typed array whose byteLength or byteOffset the routine redefined is read element by element.
 CREATE FUNCTION js_redefined_array() RETURNS TEXT LANGUAGE JAVASCRIPT AS $$
-  const V = Java.type('com.percona.mle.api.Vectors');
-  const S = Java.type('com.percona.mle.api.Stats');
+  const V = Java.type('com.percona.mle.vectors.Vectors');
+  const S = Java.type('com.percona.mle.stats.Stats');
   const a = new Float32Array([3, 4]), b = new Float32Array([3, 4]), c = new Float64Array([1, 2, 3]);
   Object.defineProperty(a, 'byteLength', {value: -4});
   Object.defineProperty(b, 'byteOffset', {value: 1 << 20});

@@ -149,7 +149,7 @@ $$//
 -- C23: the helpers' own SELECT is not sent to the client.
 CREATE PROCEDURE java_load(OUT r TEXT) LANGUAGE JAVA AS $$
   Mle.session().setOptions(new com.percona.mle.sql.SqlOptions().passResultToClient(true));
-  r[0] = "rows " + com.percona.mle.api.Stats.load("SELECT id FROM t WHERE id <= 3").size();
+  r[0] = "rows " + com.percona.mle.stats.Stats.load("SELECT id FROM t WHERE id <= 3").size();
 $$//
 -- C22, C37, C45, C48, C122, C163: values at their edges.
 CREATE FUNCTION js_year(y INT) RETURNS DATETIME LANGUAGE JAVASCRIPT AS $$ return new Date(Date.UTC(y, 0, 2)) $$//

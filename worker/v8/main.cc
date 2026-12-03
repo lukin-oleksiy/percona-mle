@@ -26,7 +26,7 @@
 
   Started by mle_launcher like the other workers: Landlock, the cgroup and the descriptors (3 =
   the region, 4 = control socket) are in place. Here: PR_SET_DUMPABLE 0 unless --dumpable; the
-  seccomp filter of mle_worker (worker/bootstrap/seccomp.cc); the region and the control thread
+  seccomp filter of mle_worker (worker/common/seccomp.cc); the region and the control thread
   (§2); then V8, READY and the request loop (worker.cc).
 
   Exit codes: 0 the host closed the control socket; 1 a protocol failure, or a start that failed
@@ -42,7 +42,7 @@
 #include <exception>
 #include <string_view>
 
-#include "bootstrap.hpp"
+#include "common/seccomp.hpp"
 #include "worker.hpp"
 
 int main(int argc, char **argv) {

@@ -37,10 +37,10 @@ mysqld
           ▼  exec
      worker process, one per session, principal (§1: a pair of accounts) and kind; kept after
      the session for a later one of the same principal (engine_reuse_worker):
-       mle_worker          (worker/bootstrap/ + Java: worker/src/main/java)   JVM: GraalJS, GraalPy, Java
+       mle_worker          (worker/graalvm/: main.cc + Java: src/main/java)     JVM: GraalJS, GraalPy, Java
        mle_cpython_worker  (worker/cpython/)                                   CPython
        mle_v8_worker       (worker/v8/)                                        V8 (libnode)
-       each installs its seccomp filter (worker/bootstrap/seccomp.cc) before any guest code
+       each installs its seccomp filter (worker/common/seccomp.cc) before any guest code
 ```
 
 The host and a worker share one memory region (the mailbox: a header, statistics and an arena; §3) and take turns
@@ -122,7 +122,7 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 
 | | |
 |---|---|
-| Files | `launcher/main.cc` (poll loop, pools), `launcher/child.cc` (descriptors, rlimits, Landlock, exec), `launcher/cgroup.cc` (leaves and limits), `worker/bootstrap/seccomp.cc` (the filter every worker installs), `packaging/selinux/`, `packaging/apparmor/` |
+| Files | `launcher/main.cc` (poll loop, pools), `launcher/child.cc` (descriptors, rlimits, Landlock, exec), `launcher/cgroup.cc` (leaves and limits), `worker/common/seccomp.cc` (the filter every worker installs), `packaging/selinux/`, `packaging/apparmor/` |
 | Spec | §2, §6, §11.4–§11.6, Appendix A |
 | Look for | what a worker can reach: files (Landlock rules), syscalls (the seccomp list: no new processes, no exec, no sockets but AF_UNIX pairs, no ptrace), other processes; descriptor leaks into workers; cgroup leaf ownership with several mysqld on one host; a launcher or worker crash never takes mysqld down; the SELinux and AppArmor rules grant no more than the code needs |
 | Tests | `unittest/launcher-t.cc`; MTR `seccomp_process`, `failures`, `v8_failures`, `*memory_limit`, `numpy_memory` |
@@ -140,7 +140,7 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 
 | | |
 |---|---|
-| Files | `worker/bootstrap/main.cc` (the JVM's start: not dumpable, the seccomp filter, libjvm by dlopen, no exec); `worker/src/main/java/com/percona/mle/`: `worker/` — `Main`, `Mailbox`, `MessageReader/Writer`, `Dispatcher` (requests), `Control` (interrupts), `Polyglot` (GraalJS and GraalPy context), `JsOracle` (Oracle's JavaScript rules), `JavaRoutines` (javac in memory), `GuestSql`/`JsSql`/`PySql`/`JavaSql` (the SQL API per language), `LibraryFileSystem` (CREATE LIBRARY), `MemoryWatch`, `ThreadWatch`, `FrameLimit`; `sql/` — the SQL API core (`Session`, `SqlResult`, `Statements`, `PreparedStatement`, `BatchRewrite`, `ValueMapper`); `api/` — the vector and statistics library (`Vectors`, `Stats`, ...) |
+| Files | `worker/graalvm/main.cc` (the JVM's start: not dumpable, the seccomp filter, libjvm by dlopen, no exec); `worker/graalvm/src/main/java/com/percona/mle/`: `worker/` — `Main`, `Mailbox`, `MessageReader/Writer`, `Dispatcher` (requests), `Control` (interrupts), `Polyglot` (GraalJS and GraalPy context), `JsOracle` (Oracle's JavaScript rules), `JavaRoutines` (javac in memory), `GuestSql`/`JsSql`/`PySql`/`JavaSql` (the SQL API per language), `LibraryFileSystem` (CREATE LIBRARY), `MemoryWatch`, `ThreadWatch`, `FrameLimit`; `sql/` — the SQL API core (`Session`, `SqlResult`, `Statements`, `PreparedStatement`, `BatchRewrite`, `ValueMapper`); `api/` — the host API (`Mle`, `MleSql`, `MleSqlException`, `MleJson`); `vectors/` and `stats/` — the vector and statistics library (`Vectors`, `Stats`, ...); `internal/` — their engine (`VectorEngine`, `GuestVectors`) and `LibraryAccess` (the package-private members one library package needs of another, such as the `Matches` constructor and `Pca.ofRows`, without making them public), public to the library's packages but not to guests (`Polyglot.lookupAllowed`) nor to Java routines (javac does not see it, `JavaRoutines`; nor does their class loader, `ApiLoader`) |
 | Spec | §9, §10, §11.1, Appendix B; the JavaScript API follows Oracle's MLE documentation |
 | Look for | a malformed host message ends the process (`ProtocolFailure`); guest code cannot reach the worker's internals (class loaders, polyglot access); interrupts at every blocking point; memory and threads a routine leaves behind |
 | Tests | `unittest/java_worker-t.cc`, `polyglot_worker-t.cc`, `body_forms-t.cc` (the routine body forms); MTR without a prefix (`js_*`, `py_*`, `java_*`, `polyglot_*`, `sql_js`, `sql_py`, `sql_java`, `libraries*`, `vectors*`, `stats*`) |

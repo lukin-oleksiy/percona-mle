@@ -1,5 +1,5 @@
 #
-# component_mle: the statistics helper com.percona.mle.api.Stats (exp note
+# component_mle: the statistics helper com.percona.mle.stats.Stats (exp note
 # 54): what MySQL has no SQL for (percentiles, median, mode, summary,
 # histogram, correlation, covariance, linear regression with p-values,
 # z-scores, outliers, ranks), on columns and on a Frame from SQL, per group;
@@ -126,11 +126,11 @@ median of big integers: 9.223372036854776e+18
 # The user guide's examples.
 CREATE PROCEDURE price_medians(OUT r TEXT) READS SQL DATA LANGUAGE PYTHON AS $$
 import java
-Stats = java.type('com.percona.mle.api.Stats')
+Stats = java.type('com.percona.mle.stats.Stats')
 r = str(Stats.load('SELECT region, price FROM sales').groupBy('region').median('price'))
 $$|
 CREATE FUNCTION quick_stats() RETURNS TEXT LANGUAGE JAVASCRIPT AS $$
-const S = Java.type('com.percona.mle.api.Stats')
+const S = Java.type('com.percona.mle.stats.Stats')
 const x = [4, 1, null, 3, 2, 50]
 const lr = S.linregress([1, 2, 3, 4], [2, 4.1, 5.9, 8.2])
 return `median ${S.median(x)}, iqr ${S.iqr(x)}, slope ${lr.slope().toFixed(2)} ` +

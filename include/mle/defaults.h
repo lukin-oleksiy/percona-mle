@@ -106,7 +106,7 @@ struct JvmClassOptions {
       (NUMPY_MADVISE_HUGEPAGE; mle.numpy_huge_pages, AUTO resolved by the
       engine: numpy_huge_pages_safe(), exp note 77). */
   bool numpy_huge_pages = false;
-  /** Threads of the vector helper (com.percona.mle.api.Vectors, exp note
+  /** Threads of the vector helper (com.percona.mle.vectors.Vectors, exp note
       33): at most this many per call, never more than the CPUs. */
   uint32_t vector_threads = 4;
   /** A JVM worker with Python set up, idle this long between top-level

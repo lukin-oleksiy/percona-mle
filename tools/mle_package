@@ -76,7 +76,7 @@ def graalpy(args):
     if args.graalpy:
         return args.graalpy
     # The venv's GraalPy exists in a build tree only: the packages install the
-    # venv without its bin/ (worker/CMakeLists.txt).
+    # venv without its bin/ (worker/graalvm/CMakeLists.txt).
     for c in (os.path.join(HERE, "python-venv", "venv", "bin", "graalpy"),
               shutil.which("graalpy") or ""):
         if c and os.access(c, os.X_OK):

@@ -24,7 +24,7 @@
 #   mle_aot_cache --remove
 #
 # The JVM options that matter for the cache match the workers'
-# (host/defaults.cc) and the build's (worker/CMakeLists.txt).
+# (host/defaults.cc) and the build's (worker/graalvm/CMakeLists.txt).
 set -eu
 DIR=$(dirname "$(readlink -f "$0")")
 CACHE="$DIR/mle.aot"

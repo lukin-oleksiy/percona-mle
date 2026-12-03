@@ -41,7 +41,7 @@ SELECT @graalpy AS graalpy, @cpython AS cpython;
 -- MLE's vector library is written once in Java (SIMD, threads). From JavaScript:
 -- "ten near the query but not near each other" (MMR), which SQL has no syntax for.
 CREATE PROCEDURE js_diverse(IN q VECTOR(768), OUT nearest TEXT, OUT diverse TEXT) LANGUAGE JAVASCRIPT AS $$
-    const Vectors = Java.type('com.percona.mle.api.Vectors')
+    const Vectors = Java.type('com.percona.mle.vectors.Vectors')
     const set = Vectors.load('SELECT id, embedding FROM vecs')
     const ids = (m) => Array.from({ length: m.size() }, (_, i) => m.id(i)).join(',')
     nearest = ids(set.nearest(q, 10, 'euclidean'))
@@ -55,7 +55,7 @@ SELECT @nearest AS nearest, @diverse AS diverse;
 -- Related items: the 10 most similar for each of 10,000 vectors. The library, from Python:
 CREATE PROCEDURE py_related(OUT r TEXT) LANGUAGE PYTHON AS $$
     import java, time
-    V = java.type('com.percona.mle.api.Vectors')
+    V = java.type('com.percona.mle.vectors.Vectors')
     s = V.load('SELECT id, embedding FROM items ORDER BY id')
     t = time.perf_counter()
     rel = s.related(10, 'cosine')

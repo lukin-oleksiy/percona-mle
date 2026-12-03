@@ -40,7 +40,7 @@ OPTION(MLE_REQUIRE_ALL_WORKERS "Fail when the CPython or the V8 worker cannot be
 
 ADD_SUBDIRECTORY(host)
 ADD_SUBDIRECTORY(launcher)
-ADD_SUBDIRECTORY(worker)
+ADD_SUBDIRECTORY(worker/graalvm)
 ADD_SUBDIRECTORY(worker/cpython)
 ADD_SUBDIRECTORY(worker/v8)
 ADD_SUBDIRECTORY(harness)

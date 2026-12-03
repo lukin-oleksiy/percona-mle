@@ -35,7 +35,7 @@ SELECT name, ROUND(py_cosine(embedding, @q), 3) AS similarity, js_norm(embedding
 -- Statistics MySQL has no SQL for (a median per group), from Python, with MLE's Java library.
 CREATE PROCEDURE py_price_stats(OUT r TEXT) LANGUAGE PYTHON AS $$
     import java
-    Stats = java.type('com.percona.mle.api.Stats')
+    Stats = java.type('com.percona.mle.stats.Stats')
     prices = Stats.load('SELECT category, price FROM products')
     r = str(prices.groupBy('category').median('price'))
 $$;
