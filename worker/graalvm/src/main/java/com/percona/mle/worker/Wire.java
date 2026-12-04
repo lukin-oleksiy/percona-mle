@@ -19,7 +19,7 @@ package com.percona.mle.worker;
 
 /**
  * The constants of the MLE worker protocol, specification 1.0 (docs/protocol.md; the section
- * numbers in the comments are its). include/mle/protocol.h has the same for the C++ side.
+ * numbers in the comments are its). shared/protocol.h has the same for the C++ side.
  */
 final class Wire {
   private Wire() {}

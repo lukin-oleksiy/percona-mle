@@ -23,7 +23,7 @@
   own tag (§1 item 2); lengths are checked against the message, domains are not (§1).
 */
 
-#include "codec.hpp"
+#include "worker/cpython/codec.h"
 
 #include <datetime.h>
 

@@ -62,8 +62,8 @@
 #include <string>
 #include <vector>
 
-#include "launcher_internal.h"
-#include "mle/protocol.h"
+#include "launcher/launcher_internal.h"
+#include "shared/protocol.h"
 
 namespace mle::launcher {
 namespace {

@@ -18,10 +18,8 @@
 ADD_LIBRARY(mle_host STATIC
   codec.cc
   launcher.cc
-  launcher_protocol.cc
   worker.cc
   defaults.cc
-  tzif.cc
   )
-TARGET_INCLUDE_DIRECTORIES(mle_host PUBLIC ${PROJECT_SOURCE_DIR}/include)
+TARGET_LINK_LIBRARIES(mle_host PUBLIC mle_shared)
 SET_TARGET_PROPERTIES(mle_host PROPERTIES POSITION_INDEPENDENT_CODE ON)

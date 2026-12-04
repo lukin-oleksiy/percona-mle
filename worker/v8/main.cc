@@ -42,8 +42,8 @@
 #include <exception>
 #include <string_view>
 
-#include "common/seccomp.hpp"
-#include "worker.hpp"
+#include "worker/common/seccomp.h"
+#include "worker/v8/worker.h"
 
 int main(int argc, char **argv) {
   mle::v8w::Config config;
@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
   }
   if (config.heap_max < (16ULL << 20)) config.heap_max = 16ULL << 20;
   if (!dumpable && prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) return 21;
-  if (const int err = mle::worker::install_seccomp(); err != 0) {
+  if (const int err = mle::common::install_seccomp(); err != 0) {
     std::fprintf(stderr, "mle_v8_worker: seccomp: %s\n", std::strerror(err));
     return 22;
   }

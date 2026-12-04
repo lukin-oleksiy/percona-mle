@@ -39,8 +39,8 @@
 #include <string>
 #include <vector>
 
-#include "mle/launcher_protocol.h"
-#include "mle/protocol.h"
+#include "shared/launcher_protocol.h"
+#include "shared/protocol.h"
 
 namespace mle {
 

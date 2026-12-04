@@ -54,7 +54,7 @@
 
 #include "mle/codec.h"
 #include "mle/launcher.h"
-#include "mle/protocol.h"
+#include "shared/protocol.h"
 
 namespace mle {
 
@@ -246,7 +246,7 @@ struct HeldError {
 };
 
 class Worker {
-  /** The conformance tests' access to post() (unittest/worker_conformance-t.cc): a malformed
+  /** The conformance tests' access to post() (unittest/worker/worker_conformance-t.cc): a malformed
       message, which this class never sends. Defined only there. */
   friend struct WorkerTestAccess;
 

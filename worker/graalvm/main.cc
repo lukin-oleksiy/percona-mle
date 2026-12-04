@@ -49,7 +49,7 @@
 #include <string>
 #include <vector>
 
-#include "common/seccomp.hpp"
+#include "worker/common/seccomp.h"
 
 namespace {
 
@@ -139,7 +139,7 @@ int main(int argc, char **argv) {
     return 20;
   }
   if (!args.dumpable && prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) return 21;
-  if (const int err = mle::worker::install_seccomp(); err != 0) {
+  if (const int err = mle::common::install_seccomp(); err != 0) {
     fprintf(stderr, "mle_worker: seccomp: %s\n", strerror(err));
     return 22;
   }

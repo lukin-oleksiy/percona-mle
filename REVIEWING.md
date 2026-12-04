@@ -28,9 +28,9 @@ claims to check against the code, not as facts.
 
 ```
 mysqld
- └─ component_mle  (component/)            routines, sessions, SQL from routines, sysvars, UDFs
+ └─ component_mle  (component_mle/)       routines, sessions, SQL from routines, sysvars, UDFs
      └─ libmle_host (host/, include/mle/)  the host side of the protocol; client of the launcher
-          │  socket (launcher_protocol.h)
+          │  socket (shared/launcher_protocol.h)
           ▼
      mle_launcher  (launcher/)             one per server; clone3 into a cgroup leaf, rlimits, Landlock,
           │                                 warm pools; reaps workers, reports exits and OOM kills
@@ -52,12 +52,12 @@ launcher is its own process.
 A `CALL p(1)` of a `LANGUAGE PYTHON` procedure:
 
 1. **The server** routes the routine's language to `component_mle` (the language router, `lang_router.language_map`).
-   `component/component.cc`: `Services::execute` → `Session::execute` (`component/session.cc`).
-2. **Arguments**: `Routine::read_args` (`component/routine.cc`) reads them through the `mysql_stored_program_*`
+   `component_mle/component.cc`: `Services::execute` → `Session::execute` (`component_mle/session.cc`).
+2. **Arguments**: `Routine::read_args` (`component_mle/routine.cc`) reads them through the `mysql_stored_program_*`
    services into `mle::Value`s (`include/mle/value.h`).
 3. **The worker**: `Session::prepared_worker` → `Session::worker_for` takes the session's worker for this principal
-   and kind (§1; `component/session.h`), or one kept from an earlier session of the same principal
-   (`engine_reuse_worker`, `component/engine.cc`), or one from the launcher's pool (`engine_new_worker`,
+   and kind (§1; `component_mle/session.h`), or one kept from an earlier session of the same principal
+   (`engine_reuse_worker`, `component_mle/engine.cc`), or one from the launcher's pool (`engine_new_worker`,
    `host/launcher.cc`, `launcher/main.cc`), sends OPTIONS and PREPARE when needed.
 4. **The request**: `mle::Worker::call` → `Worker::request` (`host/worker.cc`) encodes CALL (`host/codec.cc`),
    posts it in the mailbox and waits for the turn to come back (`Worker::wait_post`, `Worker::receive`).
@@ -67,7 +67,7 @@ A `CALL p(1)` of a `LANGUAGE PYTHON` procedure:
    run there in C++) → `Dispatcher.handle` → `sql.py`.
    V8: `Worker::handle` → `Worker::call` (`worker/v8/worker.cc`) → `sql.js`.
 6. **SQL from the routine**: the host serves it inside the same CALL (`Worker::serve_sql`) through
-   `CallHooks` → `SqlRunner` (`component/sql.cc`): `mysql_stmt_*` services on the session's thread, in its
+   `CallHooks` → `SqlRunner` (`component_mle/sql.cc`): `mysql_stmt_*` services on the session's thread, in its
    transaction, with the routine's security context; rows go back in batches (§10.3).
 7. **The result**: RESULT (§9.4) is decoded (`host/codec.cc`, every length checked); console output is kept
    (`Session::keep_console`) and may become warnings (`Session::console_to_warnings`); a failure becomes the
@@ -113,10 +113,10 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 
 | | |
 |---|---|
-| Files | `include/mle/protocol.h` (constants, layouts), `include/mle/codec.h` + `host/codec.cc` (bodies), `include/mle/worker.h` + `host/worker.cc` (turns, requests, SQL serving, failures), `include/mle/launcher.h` + `host/launcher.cc`, `host/launcher_protocol.cc` (mysqld's client of the launcher: socket messages, the descriptors it passes); the zone files' reader `include/mle/tzif.hpp` + `host/tzif.cc` is reviewed with time zones in §4.3 |
+| Files | `shared/protocol.h` (constants, layouts), `include/mle/codec.h` + `host/codec.cc` (bodies), `include/mle/worker.h` + `host/worker.cc` (turns, requests, SQL serving, failures), `include/mle/launcher.h` + `host/launcher.cc`, `shared/launcher_protocol.cc` (mysqld's client of the launcher: socket messages, the descriptors it passes); the zone files' reader `shared/tzif.h` + `shared/tzif.cc` is reviewed with time zones in §4.3 |
 | Spec | §3–§5, §7–§9, §12, §13 |
 | Look for | decoding of worker messages as hostile input (lengths, counts, nesting, UTF-8); turn and memory ordering (§4.2: a sequentially consistent post and sleep-flag handshake, acquire on discovery); chunk reassembly and size limits; every failure path ends the worker, never mysqld; what happens to the session when a worker dies mid-call |
-| Tests | `unittest/codec-t.cc`, `codec_fuzz-t.cc`, `worker_protocol-t.cc` (scripted bad workers: `mle_test_worker.cc`, `proto_scripts.cc`), `worker_failures-t.cc`; MTR `test_worker_violations` |
+| Tests | `unittest/host/codec-t.cc`, `codec_fuzz-t.cc`, `worker_protocol-t.cc` (scripted bad workers: `unittest/support/mle_test_worker.cc`, `proto_scripts.cc`), `unittest/worker/worker_failures-t.cc`; MTR `test_worker_violations` |
 
 ### 4.2 Launcher and sandbox — high risk
 
@@ -125,15 +125,15 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 | Files | `launcher/main.cc` (poll loop, pools), `launcher/child.cc` (descriptors, rlimits, Landlock, exec), `launcher/cgroup.cc` (leaves and limits), `worker/common/seccomp.cc` (the filter every worker installs), `packaging/selinux/`, `packaging/apparmor/` |
 | Spec | §2, §6, §11.4–§11.6, Appendix A |
 | Look for | what a worker can reach: files (Landlock rules), syscalls (the seccomp list: no new processes, no exec, no sockets but AF_UNIX pairs, no ptrace), other processes; descriptor leaks into workers; cgroup leaf ownership with several mysqld on one host; a launcher or worker crash never takes mysqld down; the SELinux and AppArmor rules grant no more than the code needs |
-| Tests | `unittest/launcher-t.cc`; MTR `seccomp_process`, `failures`, `v8_failures`, `*memory_limit`, `numpy_memory` |
+| Tests | `unittest/launcher/launcher-t.cc`; MTR `seccomp_process`, `failures`, `v8_failures`, `*memory_limit`, `numpy_memory` |
 
 ### 4.3 The component (inside mysqld) — high risk
 
 | | |
 |---|---|
-| Files | `component/component.cc` (services, install), `session.h/.cc` (workers per principal, execute, KILL, console), `routine.h/.cc` (arguments and results), `sql.h/.cc` (SQL from routines, 2,000 lines), `engine.h/.cc` (launcher, generations), `settings.cc`, `status.cc`, `udfs.cc`, `accounts.hpp/.cc`, `time_zone.hpp/.cc` with the compiled zone files' reader `include/mle/tzif.hpp` + `host/tzif.cc` (TZif, Appendix A; also used by the V8 worker, `worker/v8/values.cc`) |
+| Files | `component_mle/component.cc` (services, install), `session.h/.cc` (workers per principal, execute, KILL, console), `routine.h/.cc` (arguments and results), `sql.h/.cc` (SQL from routines, 2,000 lines), `engine.h/.cc` (launcher, generations), `settings.cc`, `status.cc`, `udfs.cc`, `accounts.h/.cc`, `time_zone.h/.cc` with the compiled zone files' reader `shared/tzif.h` + `shared/tzif.cc` (TZif, Appendix A; also used by the V8 worker, `worker/v8/values.cc`) |
 | Spec | §1 (principals), §9, §10, §11.1–§11.3, Appendix A |
-| Look for | privileges: SQL runs with the routine's security context (definer or invoker); the per-language CREATE privilege (`check_create_privilege`); a worker serves one principal (§1: the routine's owner and the account its SQL runs as) and is retired when one of them is dropped or renamed (`accounts.hpp`); locking between sessions and the engine (`engine.cc`); memory the host holds for a routine's SQL (§10.7, `SqlBudget`); errors and warnings reaching the client; everything a nested call (a routine calling a routine) can change under its caller; replication and the binary log of SQL from routines; the language router and js_lang side by side (the V8 worker shares `CREATE_JS_ROUTINE` with js_lang) |
+| Look for | privileges: SQL runs with the routine's security context (definer or invoker); the per-language CREATE privilege (`check_create_privilege`); a worker serves one principal (§1: the routine's owner and the account its SQL runs as) and is retired when one of them is dropped or renamed (`accounts.h`); locking between sessions and the engine (`engine.cc`); memory the host holds for a routine's SQL (§10.7, `SqlBudget`); errors and warnings reaching the client; everything a nested call (a routine calling a routine) can change under its caller; replication and the binary log of SQL from routines; the language router and js_lang side by side (the V8 worker shares `CREATE_JS_ROUTINE` with js_lang) |
 | Tests | MTR suite (`mysql-test/suite/component_mle/t/`): `sql_*` (`sql_rpl`: replication), `router`, `accounts_change`, `review_isolation`, `session_state`, `options_replace`, `worker_reuse`, `install_errors`; gtests `accounts-t`, `time_zone-t`, `tzif-t` |
 
 ### 4.4 The JVM worker (Java)
@@ -143,7 +143,7 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 | Files | `worker/graalvm/main.cc` (the JVM's start: not dumpable, the seccomp filter, libjvm by dlopen, no exec); `worker/graalvm/src/main/java/com/percona/mle/`: `worker/` — `Main`, `Mailbox`, `MessageReader/Writer`, `Dispatcher` (requests), `Control` (interrupts), `Polyglot` (GraalJS and GraalPy context), `JsOracle` (Oracle's JavaScript rules), `JavaRoutines` (javac in memory), `GuestSql`/`JsSql`/`PySql`/`JavaSql` (the SQL API per language), `LibraryFileSystem` (CREATE LIBRARY), `MemoryWatch`, `ThreadWatch`, `FrameLimit`; `sql/` — the SQL API core (`Session`, `SqlResult`, `Statements`, `PreparedStatement`, `BatchRewrite`, `ValueMapper`); `api/` — the host API (`Mle`, `MleSql`, `MleSqlException`, `MleJson`); `vectors/` and `stats/` — the vector and statistics library (`Vectors`, `Stats`, ...); `internal/` — their engine (`VectorEngine`, `GuestVectors`), public to the library's packages but not to guests (`Polyglot.lookupAllowed`) nor to Java routines (javac does not see it, `JavaRoutines`; nor does their class loader, `ApiLoader`) |
 | Spec | §9, §10, §11.1, Appendix B; the JavaScript API follows Oracle's MLE documentation |
 | Look for | a malformed host message ends the process (`ProtocolFailure`); guest code cannot reach the worker's internals (class loaders, polyglot access); interrupts at every blocking point; memory and threads a routine leaves behind |
-| Tests | `unittest/java_worker-t.cc`, `polyglot_worker-t.cc`, `body_forms-t.cc` (the routine body forms); MTR without a prefix (`js_*`, `py_*`, `java_*`, `polyglot_*`, `sql_js`, `sql_py`, `sql_java`, `libraries*`, `vectors*`, `stats*`) |
+| Tests | `unittest/worker/java_worker-t.cc`, `polyglot_worker-t.cc`, `body_forms-t.cc` (the routine body forms); MTR without a prefix (`js_*`, `py_*`, `java_*`, `polyglot_*`, `sql_js`, `sql_py`, `sql_java`, `libraries*`, `vectors*`, `stats*`) |
 
 ### 4.5 The CPython worker
 
@@ -151,22 +151,22 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 |---|---|
 | Files | `worker/cpython/main.cc` (embedding), `module.cc` (`_mlewire`: request loop, statements, SQL round trips), `codec.cc` (values, rows, columns into numpy), `mailbox.cc` (GIL-free waits, interrupts); `python/mle_cpython/`: `worker.py` (dispatcher), `sql.py` (the SQL API, same names as the JVM worker's Python API), `wire.py`, `sql_batch.py`, `libraries.py` |
 | Look for | reference counting and error paths in the C++ (`Ref` owns a `PyObject` reference: look for raw ones); bounds checks in `codec.cc`; what guest Python can import or patch (`_ban_threads`, the site directories) |
-| Tests | `unittest/cpython_codec-t.cc`; MTR `cpython_*` — most run a JVM worker's Python test on CPython (`include/py_on_cpython.inc`) |
+| Tests | `unittest/worker/cpython_codec-t.cc`; MTR `cpython_*` — most run a JVM worker's Python test on CPython (`include/py_on_cpython.inc`) |
 
 ### 4.6 The V8 worker
 
 | | |
 |---|---|
-| Files | `worker/v8/main.cc`, `worker.hpp/.cc` (isolate, requests, errors, Oracle's routine form), `values.hpp/.cc` (MySQL values ↔ JavaScript, by `JsOracle.java`'s rules), `modules.cc` (ES modules, libraries, npm packages), `api.js`, `sql.js` (the SQL API in JavaScript) |
+| Files | `worker/v8/main.cc`, `worker.h/.cc` (isolate, requests, errors, Oracle's routine form), `values.h/.cc` (MySQL values ↔ JavaScript, by `JsOracle.java`'s rules), `modules.cc` (ES modules, libraries, npm packages), `api.js`, `sql.js` (the SQL API in JavaScript) |
 | Look for | handle scopes and `TryCatch` on every path into V8; heap limits and `TerminateExecution`; that `sql.js` and `JsSql.java` behave the same (the conformance suite is the check) |
-| Tests | `unittest/v8_values-t.cc`; MTR `v8_*` — most run the JVM worker's JavaScript test on V8 (`include/js_on_v8.inc`) |
+| Tests | `unittest/worker/v8_values-t.cc`; MTR `v8_*` — most run the JVM worker's JavaScript test on V8 (`include/js_on_v8.inc`) |
 
 ### 4.7 Shared by the native workers
 
-`worker/common/`: `mailbox.hpp/.cc` (start-up checks, turns, chunks, READY), `wire.hpp` (bounds-checked reading
-and writing), `statements.hpp` (the statement states of §10.1), `result.hpp/.cc` (RESULT bodies). Used by the
+`worker/common/`: `mailbox.h/.cc` (start-up checks, turns, chunks, READY), `wire.h` (bounds-checked reading
+and writing), `statements.h` (the statement states of §10.1), `result.h/.cc` (RESULT bodies). Used by the
 CPython and V8 workers; the JVM worker has the same in Java (`Mailbox`, `MessageReader`, `Statements`).
-`unittest/worker_conformance-t.cc` runs one set of cases against every worker kind.
+`unittest/worker/worker_conformance-t.cc` runs one set of cases against every worker kind.
 
 ### 4.8 Build, packages, tools
 
@@ -177,7 +177,7 @@ SELinux), `docker/`, `tools/mle_package` (the DBA's npm/PyPI/Maven tool), `tools
 
 In order of what a mistake would cost:
 
-1. **mysqld's safety**: anything in `component/` and `host/` that can crash, hang or leak in the server, whatever
+1. **mysqld's safety**: anything in `component_mle/` and `host/` that can crash, hang or leak in the server, whatever
    a worker does (§1: the host trusts nothing a worker sends).
 2. **Isolation**: the sandbox (launcher, seccomp, Landlock, cgroups, SELinux, AppArmor) and the rule that a worker
    serves one principal (§1), so code that takes over a worker can do only what its owner's code may do.
@@ -185,7 +185,7 @@ In order of what a mistake would cost:
    import: `engine.cc` warns when mysqld can write there. Debug-only paths (`mle.debug_test_worker`,
    `mle_debug_worker_pid`) are under `#ifndef NDEBUG` and must stay out of release builds.
    A known deviation: at CREATE the code is checked in a (creator, creator) worker, where §1 says
-   (definer, creating account); the server does not tell the definer then (`component/session.h`).
+   (definer, creating account); the server does not tell the definer then (`component_mle/session.h`).
 3. **Privileges of SQL from routines**: security context, definer/invoker, what a nested call can do.
 4. **Concurrency**: the mailbox turns (§4), KILL racing a call's end, sessions sharing the engine.
 5. **Data**: value conversions (temporal types and time zones, DECIMAL, unsigned integers, VECTOR, charsets),
@@ -206,7 +206,12 @@ JVM worker only, so the CPython and V8 workers are measured with `perf/bench.py`
 - MLE defines no error numbers of its own: it reports through the server's language-component errors
   (`ER_LANGUAGE_COMPONENT*`, e.g. 6000, 6113), which js_lang uses too.
 - MTR tests named `*_mvp`, `review_*`, `*_fixes` hold the regression tests of those reviews.
-- C++: C++20, `.hpp` for new headers (`.h` where the server's conventions came first). Java 25.
+- C++: C++20. Headers are `.h`, as the server's. Every include of the project's own headers is a path from the
+  source tree's root (`"component_mle/session.h"`, `"shared/protocol.h"`, `"worker/v8/values.h"`), except
+  libmle_host's API (`"mle/worker.h"`, from `include/`); a header's guard is that path (`MLE_SHARED_PROTOCOL_H`,
+  `MLE_WORKER_H`). Namespaces: `mle` (libmle_host's API), `mle::wire`, `mle::tz` and `mle::launcher` (`shared/`:
+  the protocol, the zone files, the launcher's messages; the launcher too), `mle::component`, `mle::common` (the
+  workers' shared code), `mle::cpython`, `mle::v8w`. Java 25.
 
 ## 7. Building, testing, reading the API
 

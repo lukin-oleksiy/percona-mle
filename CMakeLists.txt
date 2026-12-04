@@ -38,12 +38,18 @@ SET(CMAKE_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
 # review OPS-6).
 OPTION(MLE_REQUIRE_ALL_WORKERS "Fail when the CPython or the V8 worker cannot be built" OFF)
 
+# One include root for the project's own headers: paths from the source tree's root
+# ("component_mle/session.h", "shared/protocol.h", "worker/v8/values.h"), and
+# include/ for libmle_host's API ("mle/worker.h").
+INCLUDE_DIRECTORIES(${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/include)
+
+ADD_SUBDIRECTORY(shared)
 ADD_SUBDIRECTORY(host)
 ADD_SUBDIRECTORY(launcher)
 ADD_SUBDIRECTORY(worker/graalvm)
 ADD_SUBDIRECTORY(worker/cpython)
 ADD_SUBDIRECTORY(worker/v8)
-ADD_SUBDIRECTORY(harness)
+ADD_SUBDIRECTORY(perf/harness)
 ADD_SUBDIRECTORY(docs)
 
 # The build tree gets the installed layout (include/mle/defaults.h) as
@@ -156,7 +162,7 @@ IF(MLE_APPARMOR)
     DESTINATION /etc/apparmor.d/abstractions COMPONENT MleApparmor)
 ENDIF()
 
-ADD_SUBDIRECTORY(component)
+ADD_SUBDIRECTORY(component_mle)
 
 # The debug server (mysqld-debug, plugin_dir <plugin>/debug) gets MLE too: a
 # release build installs the debug variants from a Debug build of percona-mle

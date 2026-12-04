@@ -36,7 +36,7 @@ done
 [ -n "$build" ] && [ -d "$build" ] || usage
 build="$(cd "$build" && pwd)"
 
-# What the tests require here (unittest/cgroup_test_util.h, the MTR includes have_mle_*.inc).
+# What the tests require here (unittest/support/cgroup_test_util.h, the MTR includes have_mle_*.inc).
 export MLE_TEST_REQUIRE_CGROUP=1 MLE_TEST_REQUIRE_LANDLOCK=1 MLE_TEST_REQUIRE_WORKERS=1
 scope() { systemd-run --user --scope -q -p Delegate=yes "$@"; }
 if ! scope true 2>/dev/null; then

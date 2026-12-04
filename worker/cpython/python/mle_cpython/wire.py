@@ -27,7 +27,7 @@ import codecs as _codecs
 
 import _mlewire
 
-# The protocol's constants, from include/mle/protocol.h through _mlewire (MVP review CPY-13):
+# The protocol's constants, from shared/protocol.h through _mlewire (MVP review CPY-13):
 # operations the dispatcher handles (§9), RESULT statuses (§9.4), value tags (§7.2), limits (§12),
 # TIMESTAMP's range and zero (§7.2: microseconds since 1970-01-01 00:00:00 UTC).
 from _mlewire import (PREPARE, CALL, DROP, RESET, OPTIONS, PARSE_LIBRARY,

@@ -25,19 +25,22 @@ ENDIF()
 INCLUDE_DIRECTORIES(SYSTEM ${MLE_GTEST_INCLUDE_DIRS})
 FIND_PACKAGE(Threads REQUIRED)
 
+# The tests are in a directory per what they test: shared/, host/ (libmle_host), launcher/,
+# component_mle/, worker/ (the workers, through libmle_host); support/ has what they share.
 SET(MLE_TESTS
-  codec
-  codec_fuzz
-  launcher
-  java_worker
-  worker_protocol
-  polyglot_worker
-  worker_failures
-  body_forms
+  host/codec
+  host/codec_fuzz
+  launcher/launcher
+  worker/java_worker
+  host/worker_protocol
+  worker/polyglot_worker
+  worker/worker_failures
+  worker/body_forms
   )
 
-FOREACH(test ${MLE_TESTS})
-  MYSQL_ADD_EXECUTABLE(mle_${test}-t ${test}-t.cc
+FOREACH(path ${MLE_TESTS})
+  GET_FILENAME_COMPONENT(test ${path} NAME)
+  MYSQL_ADD_EXECUTABLE(mle_${test}-t ${path}-t.cc
     ADD_TEST mle_${test}
     LINK_LIBRARIES mle_host ${MLE_GMOCK_LIB} ${MLE_GTEST_MAIN_LIB} ${MLE_GTEST_LIB} Threads::Threads
     )
@@ -46,26 +49,24 @@ ENDFOREACH()
 # component_mle's parts without MySQL dependencies: the rule for accounts
 # that change (protocol §1) and the time zones of TIMESTAMP values
 # (protocol Appendix A).
-MYSQL_ADD_EXECUTABLE(mle_accounts-t accounts-t.cc
-  ${PROJECT_SOURCE_DIR}/component/accounts.cc
+MYSQL_ADD_EXECUTABLE(mle_accounts-t component_mle/accounts-t.cc
+  ${PROJECT_SOURCE_DIR}/component_mle/accounts.cc
   ADD_TEST mle_accounts
   LINK_LIBRARIES ${MLE_GMOCK_LIB} ${MLE_GTEST_MAIN_LIB} ${MLE_GTEST_LIB} Threads::Threads
   )
-TARGET_INCLUDE_DIRECTORIES(mle_accounts-t PRIVATE ${PROJECT_SOURCE_DIR}/component)
-MYSQL_ADD_EXECUTABLE(mle_time_zone-t time_zone-t.cc
-  ${PROJECT_SOURCE_DIR}/component/time_zone.cc
+MYSQL_ADD_EXECUTABLE(mle_time_zone-t component_mle/time_zone-t.cc
+  ${PROJECT_SOURCE_DIR}/component_mle/time_zone.cc
   ADD_TEST mle_time_zone
   LINK_LIBRARIES mle_host ${MLE_GMOCK_LIB} ${MLE_GTEST_MAIN_LIB} ${MLE_GTEST_LIB} Threads::Threads
   )
-TARGET_INCLUDE_DIRECTORIES(mle_time_zone-t PRIVATE ${PROJECT_SOURCE_DIR}/component)
-# The zone files' reader (include/mle/tzif.hpp) against glibc, every zone of this system.
-MYSQL_ADD_EXECUTABLE(mle_tzif-t tzif-t.cc
+# The zone files' reader (shared/tzif.h) against glibc, every zone of this system.
+MYSQL_ADD_EXECUTABLE(mle_tzif-t shared/tzif-t.cc
   ADD_TEST mle_tzif
   LINK_LIBRARIES mle_host ${MLE_GMOCK_LIB} ${MLE_GTEST_MAIN_LIB} ${MLE_GTEST_LIB} Threads::Threads
   )
 
 # A minimal worker (no GraalVM) for the launcher tests.
-MYSQL_ADD_EXECUTABLE(mle_test_worker mle_test_worker.cc
+MYSQL_ADD_EXECUTABLE(mle_test_worker support/mle_test_worker.cc
   LINK_LIBRARIES mle_host
   SKIP_INSTALL
   )
@@ -76,7 +77,6 @@ TARGET_COMPILE_DEFINITIONS(mle_launcher-t PRIVATE
 ADD_DEPENDENCIES(mle_launcher-t mle_launcher mle_test_worker)
 # The launcher's cgroup code, for a test of a leaf named with the caller's own pid (MVP review HOST-5).
 TARGET_SOURCES(mle_launcher-t PRIVATE ${PROJECT_SOURCE_DIR}/launcher/cgroup.cc)
-TARGET_INCLUDE_DIRECTORIES(mle_launcher-t PRIVATE ${PROJECT_SOURCE_DIR}/launcher)
 TARGET_COMPILE_DEFINITIONS(mle_worker_protocol-t PRIVATE
   MLE_LAUNCHER_EXE="$<TARGET_FILE:mle_launcher>"
   MLE_TEST_WORKER_EXE="$<TARGET_FILE:mle_test_worker>"
@@ -115,12 +115,11 @@ IF(TARGET mle_cpython_worker)
   GET_PROPERTY(MLE_PYTHON_STDLIB GLOBAL PROPERTY MLE_PYTHON_STDLIB)
   GET_PROPERTY(MLE_PYTHON_DYNLOAD GLOBAL PROPERTY MLE_PYTHON_DYNLOAD)
   SET(cpy ${PROJECT_SOURCE_DIR}/worker/cpython)
-  MYSQL_ADD_EXECUTABLE(mle_cpython_codec-t cpython_codec-t.cc
+  MYSQL_ADD_EXECUTABLE(mle_cpython_codec-t worker/cpython_codec-t.cc
     ${cpy}/codec.cc ${cpy}/module.cc ${cpy}/mailbox.cc ${PROJECT_SOURCE_DIR}/worker/common/mailbox.cc ${PROJECT_SOURCE_DIR}/worker/common/result.cc
     ADD_TEST mle_cpython_codec
     LINK_LIBRARIES mle_host Python3::Python ${MLE_GMOCK_LIB} ${MLE_GTEST_LIB} Threads::Threads
     )
-  TARGET_INCLUDE_DIRECTORIES(mle_cpython_codec-t PRIVATE ${cpy} ${PROJECT_SOURCE_DIR}/worker)
   TARGET_INCLUDE_DIRECTORIES(mle_cpython_codec-t SYSTEM PRIVATE ${Python3_INCLUDE_DIRS})
   TARGET_COMPILE_DEFINITIONS(mle_cpython_codec-t PRIVATE
     MLE_PYTHON_STDLIB="${MLE_PYTHON_STDLIB}"
@@ -134,17 +133,16 @@ ENDIF()
 IF(TARGET mle_v8_worker)
   GET_PROPERTY(MLE_V8_DIR GLOBAL PROPERTY MLE_V8_DIR)
   SET(v8w ${PROJECT_SOURCE_DIR}/worker/v8)
-  MYSQL_ADD_EXECUTABLE(mle_v8_values-t v8_values-t.cc ${v8w}/values.cc ${PROJECT_SOURCE_DIR}/host/tzif.cc
+  MYSQL_ADD_EXECUTABLE(mle_v8_values-t worker/v8_values-t.cc ${v8w}/values.cc
     ADD_TEST mle_v8_values
-    LINK_LIBRARIES ${MLE_LIBNODE} ${MLE_GMOCK_LIB} ${MLE_GTEST_LIB} Threads::Threads
+    LINK_LIBRARIES mle_shared ${MLE_LIBNODE} ${MLE_GMOCK_LIB} ${MLE_GTEST_LIB} Threads::Threads
     )
-  TARGET_INCLUDE_DIRECTORIES(mle_v8_values-t PRIVATE ${v8w} ${PROJECT_SOURCE_DIR}/worker ${PROJECT_SOURCE_DIR}/include)
   TARGET_INCLUDE_DIRECTORIES(mle_v8_values-t SYSTEM PRIVATE ${MLE_V8_INCLUDE_DIR})
 ENDIF()
 
 # The worker conformance suite (exp design note 66): every worker kind of this build, from its
 # installed layout (plugin_output_directory/mle), through the real launcher.
-MYSQL_ADD_EXECUTABLE(mle_worker_conformance-t worker_conformance-t.cc
+MYSQL_ADD_EXECUTABLE(mle_worker_conformance-t worker/worker_conformance-t.cc
   ADD_TEST mle_worker_conformance
   LINK_LIBRARIES mle_host ${MLE_GMOCK_LIB} ${MLE_GTEST_MAIN_LIB} ${MLE_GTEST_LIB} Threads::Threads
   )
@@ -167,7 +165,7 @@ SET_TESTS_PROPERTIES(mle_worker_conformance PROPERTIES TIMEOUT 600)
 TARGET_COMPILE_DEFINITIONS(component_mle PRIVATE
   $<$<CONFIG:Debug>:MLE_TEST_WORKER_EXE="$<TARGET_FILE:mle_test_worker>">)
 ADD_DEPENDENCIES(component_mle mle_test_worker)
-MYSQL_ADD_EXECUTABLE(mle_proto_scripts proto_scripts.cc
+MYSQL_ADD_EXECUTABLE(mle_proto_scripts support/proto_scripts.cc
   LINK_LIBRARIES mle_host
   SKIP_INSTALL
   )

@@ -15,7 +15,7 @@
    along with this program; if not, write to the Free Software
    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA */
 
-#include "mailbox.hpp"
+#include "worker/cpython/mailbox.h"
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>

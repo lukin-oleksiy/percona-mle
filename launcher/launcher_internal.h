@@ -15,15 +15,15 @@
    along with this program; if not, write to the Free Software
    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA */
 
-#ifndef MLE_LAUNCHER_INTERNAL_H
-#define MLE_LAUNCHER_INTERNAL_H
+#ifndef MLE_LAUNCHER_LAUNCHER_INTERNAL_H
+#define MLE_LAUNCHER_LAUNCHER_INTERNAL_H
 
 #include <sys/types.h>
 
 #include <cstdint>
 #include <string>
 
-#include "mle/launcher_protocol.h"
+#include "shared/launcher_protocol.h"
 
 namespace mle::launcher {
 
@@ -106,4 +106,4 @@ struct SpawnRequest {
 
 }  // namespace mle::launcher
 
-#endif  // MLE_LAUNCHER_INTERNAL_H
+#endif  // MLE_LAUNCHER_LAUNCHER_INTERNAL_H

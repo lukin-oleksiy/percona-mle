@@ -15,7 +15,7 @@
    along with this program; if not, write to the Free Software
    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA */
 
-#include "values.hpp"
+#include "worker/v8/values.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -401,7 +401,7 @@ bool Options::set_zone(std::string_view text) {
     zone.reset();
     return true;
   }
-  // The system's zone files, as the host's (mle/tzif.hpp): not std::chrono's tzdb.
+  // The system's zone files, as the host's (shared/tzif.h): not std::chrono's tzdb.
   std::shared_ptr<const mle::tz::Zone> found = mle::tz::find(text);
   if (found == nullptr) return false;
   zone = std::move(found);

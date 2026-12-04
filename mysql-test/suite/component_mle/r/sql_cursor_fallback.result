@@ -3,7 +3,7 @@
 # service's "use_cursor" attribute (independent review C110). The rows of
 # such a statement come through a cursor, one by one, each up to
 # mle.sql_row_max, with no total known in advance (new_statement in
-# component/sql.cc, *buffered = false). Both servers MLE supports have the
+# component_mle/sql.cc, *buffered = false). Both servers MLE supports have the
 # attribute; the debug switch mle.debug_no_use_cursor makes MLE act as if
 # the server refused it.
 #

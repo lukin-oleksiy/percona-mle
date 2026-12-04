@@ -15,7 +15,7 @@
    along with this program; if not, write to the Free Software
    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA */
 
-#include "module.hpp"
+#include "worker/cpython/module.h"
 
 #include <malloc.h>
 
@@ -29,10 +29,10 @@
 #include <unordered_map>
 #include <utility>
 
-#include "codec.hpp"
-#include "common/result.hpp"
-#include "common/statements.hpp"
-#include "mailbox.hpp"
+#include "worker/cpython/codec.h"
+#include "worker/common/result.h"
+#include "worker/common/statements.h"
+#include "worker/cpython/mailbox.h"
 
 namespace mle::cpython {
 
@@ -47,7 +47,7 @@ namespace {
 
 // ------------------------------------------------------------------------------ requests
 
-/** What the worker keeps of a statement besides its state (worker/common/statements.hpp): the
+/** What the worker keeps of a statement besides its state (worker/common/statements.h): the
     columns of the current result set; of a prepared statement, the ones last received, which a
     later set's first batch may leave out (§10.3): (block, labels, tags). */
 struct StatementColumns {
@@ -1077,7 +1077,7 @@ PyModuleDef kModule = {PyModuleDef_HEAD_INIT, "_mlewire", "The MLE CPython worke
 PyObject *init_mlewire() {
   PyObject *m = PyModule_Create(&kModule);
   if (m == nullptr) return nullptr;
-  // The protocol's constants for wire.py, from include/mle/protocol.h rather than copied by hand
+  // The protocol's constants for wire.py, from shared/protocol.h rather than copied by hand
   // (MVP review CPY-13).
   const std::pair<const char *, long long> constants[] = {
       {"PREPARE", (long long)w::Op::kPrepare},

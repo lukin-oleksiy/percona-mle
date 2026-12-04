@@ -47,7 +47,7 @@
 #include <utility>
 #include <vector>
 
-#include "mle/protocol.h"
+#include "shared/protocol.h"
 #include "mle/value.h"
 
 namespace mle {

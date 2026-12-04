@@ -15,7 +15,7 @@
    along with this program; if not, write to the Free Software
    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA */
 
-#include "worker.hpp"
+#include "worker/v8/worker.h"
 
 #include <dlfcn.h>
 #include <link.h>

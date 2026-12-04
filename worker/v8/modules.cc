@@ -45,7 +45,7 @@
 #include <set>
 #include <sstream>
 
-#include "worker.hpp"
+#include "worker/v8/worker.h"
 
 namespace mle::v8w {
 

@@ -66,16 +66,14 @@ MYSQL_ADD_EXECUTABLE(mle_v8_worker
   modules.cc
   ../common/mailbox.cc
   ../common/result.cc
-  ../../host/tzif.cc
   ../common/seccomp.cc
   ${MLE_V8_JS_H}
-  LINK_LIBRARIES ${MLE_LIBNODE}
+  LINK_LIBRARIES mle_shared ${MLE_LIBNODE}
   DESTINATION ${INSTALL_PLUGINDIR}/mle/v8
   COMPONENT MleV8
   )
-TARGET_INCLUDE_DIRECTORIES(mle_v8_worker PRIVATE
-  ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/worker
-  ${CMAKE_CURRENT_BINARY_DIR})
+# api_js.h and sql_js.h, made from api.js and sql.js.
+TARGET_INCLUDE_DIRECTORIES(mle_v8_worker PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 TARGET_INCLUDE_DIRECTORIES(mle_v8_worker SYSTEM PRIVATE ${MLE_V8_INCLUDE_DIR})
 # V8's headers: the build's flags as libnode's (no pointer compression, no sandbox: config.gypi).
 TARGET_COMPILE_OPTIONS(mle_v8_worker PRIVATE -Wno-unused-parameter)

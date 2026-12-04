@@ -34,15 +34,16 @@ INPUT                  = @MLE_SOURCE_DIR@/REVIEWING.md \
                          @MLE_SOURCE_DIR@/docs/limits.md \
                          @MLE_SOURCE_DIR@/docs/prewarming.md \
                          @MLE_SOURCE_DIR@/include/mle \
+                         @MLE_SOURCE_DIR@/shared \
                          @MLE_SOURCE_DIR@/host \
-                         @MLE_SOURCE_DIR@/component \
+                         @MLE_SOURCE_DIR@/component_mle \
                          @MLE_SOURCE_DIR@/launcher \
                          @MLE_SOURCE_DIR@/worker/graalvm/main.cc \
                          @MLE_SOURCE_DIR@/worker/common \
                          @MLE_SOURCE_DIR@/worker/cpython \
                          @MLE_SOURCE_DIR@/worker/v8 \
-                         @MLE_SOURCE_DIR@/harness
-FILE_PATTERNS          = *.h *.hpp *.cc *.py *.md
+                         @MLE_SOURCE_DIR@/perf/harness
+FILE_PATTERNS          = *.h *.cc *.py *.md
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */CMakeLists.txt */__pycache__/*
 USE_MDFILE_AS_MAINPAGE = @MLE_SOURCE_DIR@/REVIEWING.md

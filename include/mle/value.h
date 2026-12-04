@@ -33,7 +33,7 @@
 #include <variant>
 #include <vector>
 
-#include "mle/protocol.h"
+#include "shared/protocol.h"
 
 namespace mle {
 

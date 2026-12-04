@@ -56,10 +56,10 @@
 #include <string_view>
 #include <vector>
 
-#include "common/seccomp.hpp"
-#include "codec.hpp"
-#include "mailbox.hpp"
-#include "module.hpp"
+#include "worker/common/seccomp.h"
+#include "worker/cpython/codec.h"
+#include "worker/cpython/mailbox.h"
+#include "worker/cpython/module.h"
 
 #ifndef MLE_PYTHON_STDLIB
 #error "MLE_PYTHON_STDLIB (the standard library directory of the Python this worker embeds) is not set"
@@ -152,7 +152,7 @@ int main(int argc, char **argv) {
     return 20;
   }
   if (!args.dumpable && prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) return 21;
-  if (const int err = mle::worker::install_seccomp(); err != 0) {
+  if (const int err = mle::common::install_seccomp(); err != 0) {
     fprintf(stderr, "mle_cpython_worker: seccomp: %s\n", strerror(err));
     return 22;
   }

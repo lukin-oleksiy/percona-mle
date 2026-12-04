@@ -22,7 +22,7 @@
 // processes' memory, signals to other processes, namespaces and mounts,
 // kernel keys, BPF, io_uring, userfaultfd, perf events, modules, reboot.
 
-#include "common/seccomp.hpp"
+#include "worker/common/seccomp.h"
 
 #include <linux/audit.h>
 #include <linux/filter.h>
@@ -40,7 +40,7 @@
 #include <initializer_list>
 #include <vector>
 
-namespace mle::worker {
+namespace mle::common {
 
 namespace {
 
@@ -344,4 +344,4 @@ int install_seccomp() {
   return 0;
 }
 
-}  // namespace mle::worker
+}  // namespace mle::common
