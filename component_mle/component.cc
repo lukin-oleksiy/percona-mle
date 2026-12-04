@@ -68,6 +68,7 @@
 #include "component_mle/component.h"
 #include "component_mle/routine.h"
 #include "component_mle/session.h"
+#include "component_mle/privileges.h"
 
 REQUIRES_SERVICE_PLACEHOLDER(mysql_runtime_error);
 REQUIRES_SERVICE_PLACEHOLDER(mysql_runtime_warning);

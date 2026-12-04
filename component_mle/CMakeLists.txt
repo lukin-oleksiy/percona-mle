@@ -19,10 +19,13 @@ MYSQL_ADD_COMPONENT(mle
   accounts.cc
   component.cc
   engine.cc
+  privileges.cc
   routine.cc
   session.cc
   settings.cc
   sql.cc
+  sql_results.cc
+  sql_statements.cc
   status.cc
   time_zone.cc
   udfs.cc

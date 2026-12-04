@@ -349,15 +349,6 @@ class Session {
   std::map<uint64_t, uint16_t> m_programs;
 };
 
-/** CREATE FUNCTION/PROCEDURE needs CREATE_<LANGUAGE>_ROUTINE too;
-    false after reporting the missing privilege. Other statements pass. */
-bool check_create_privilege(MYSQL_THD thd, const Routine &routine);
-
-/** CREATE_JAVASCRIPT_ROUTINE, CREATE_PYTHON_ROUTINE, CREATE_JAVA_ROUTINE,
-    CREATE_JS_ROUTINE (shared with js_lang), CREATE_CPYTHON_ROUTINE. */
-bool register_privileges();
-void unregister_privileges();
-
 }  // namespace mle::component
 
 #endif  // MLE_COMPONENT_MLE_SESSION_H

@@ -3,7 +3,7 @@
 --echo # service's "use_cursor" attribute (independent review C110). The rows of
 --echo # such a statement come through a cursor, one by one, each up to
 --echo # mle.sql_row_max, with no total known in advance (new_statement in
---echo # component_mle/sql.cc, *buffered = false). Both servers MLE supports have the
+--echo # component_mle/sql_statements.cc, *buffered = false). Both servers MLE supports have the
 --echo # attribute; the debug switch mle.debug_no_use_cursor makes MLE act as if
 --echo # the server refused it.
 --echo #

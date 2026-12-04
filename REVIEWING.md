@@ -67,7 +67,7 @@ A `CALL p(1)` of a `LANGUAGE PYTHON` procedure:
    run there in C++) → `Dispatcher.handle` → `sql.py`.
    V8: `Worker::handle` → `Worker::call` (`worker/v8/worker.cc`) → `sql.js`.
 6. **SQL from the routine**: the host serves it inside the same CALL (`Worker::serve_sql`) through
-   `CallHooks` → `SqlRunner` (`component_mle/sql.cc`): `mysql_stmt_*` services on the session's thread, in its
+   `CallHooks` → `SqlRunner` (`component_mle/sql.h`): `mysql_stmt_*` services on the session's thread, in its
    transaction, with the routine's security context; rows go back in batches (§10.3).
 7. **The result**: RESULT (§9.4) is decoded (`host/codec.cc`, every length checked); console output is kept
    (`Session::keep_console`) and may become warnings (`Session::console_to_warnings`); a failure becomes the
@@ -131,7 +131,7 @@ Suggested order. Each area can be reviewed on its own once §1–§3 above are r
 
 | | |
 |---|---|
-| Files | `component_mle/component.cc` (services, install), `session.h/.cc` (workers per principal, execute, KILL, console), `routine.h/.cc` (arguments and results), `sql.h/.cc` (SQL from routines, 2,000 lines), `engine.h/.cc` (launcher, generations), `settings.cc`, `status.cc`, `udfs.cc`, `accounts.h/.cc`, `time_zone.h/.cc` with the compiled zone files' reader `shared/tzif.h` + `shared/tzif.cc` (TZif, Appendix A; also used by the V8 worker, `worker/v8/values.cc`) |
+| Files | `component_mle/component.cc` (services, install), `session.h/.cc` (workers per principal, execute, KILL, console), `routine.h/.cc` (arguments and results), `sql.h` with `sql.cc` (statements held, kept, errors), `sql_statements.cc` (preparing, binding, running), `sql_results.cc` (rows, replies) and `sql_internal.h` (what they share): SQL from routines, `engine.h/.cc` (launcher, generations), `privileges.h/.cc` (the `CREATE_<LANGUAGE>_ROUTINE` privileges), `settings.cc` (also the server paths workers never see), `status.cc`, `udfs.cc`, `accounts.h/.cc`, `time_zone.h/.cc` with the compiled zone files' reader `shared/tzif.h` + `shared/tzif.cc` (TZif, Appendix A; also used by the V8 worker, `worker/v8/values.cc`) |
 | Spec | §1 (principals), §9, §10, §11.1–§11.3, Appendix A |
 | Look for | privileges: SQL runs with the routine's security context (definer or invoker); the per-language CREATE privilege (`check_create_privilege`); a worker serves one principal (§1: the routine's owner and the account its SQL runs as) and is retired when one of them is dropped or renamed (`accounts.h`); locking between sessions and the engine (`engine.cc`); memory the host holds for a routine's SQL (§10.7, `SqlBudget`); errors and warnings reaching the client; everything a nested call (a routine calling a routine) can change under its caller; replication and the binary log of SQL from routines; the language router and js_lang side by side (the V8 worker shares `CREATE_JS_ROUTINE` with js_lang) |
 | Tests | MTR suite (`mysql-test/suite/component_mle/t/`): `sql_*` (`sql_rpl`: replication), `router`, `accounts_change`, `review_isolation`, `session_state`, `options_replace`, `worker_reuse`, `install_errors`; gtests `accounts-t`, `time_zone-t`, `tzif-t` |

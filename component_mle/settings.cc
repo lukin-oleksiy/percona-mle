@@ -37,7 +37,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <climits>
 #include <iterator>
+#include <mutex>
 #include <thread>
 #include <string>
 
@@ -57,6 +59,7 @@ extern REQUIRES_SERVICE_PLACEHOLDER(component_sys_variable_unregister);
 extern REQUIRES_SERVICE_PLACEHOLDER(mysql_system_variable_reader);
 extern REQUIRES_SERVICE_PLACEHOLDER(mysql_runtime_error);
 extern REQUIRES_SERVICE_PLACEHOLDER(mysql_runtime_warning);
+extern REQUIRES_SERVICE_PLACEHOLDER(mysql_current_thread_reader);
 
 namespace mle::component {
 
@@ -1013,6 +1016,40 @@ bool console_warnings(MYSQL_THD thd) {
                                                       &value, &length))
     return false;
   return length == 8 && strncasecmp(static_cast<const char *>(value), "WARNINGS", 8) == 0;
+}
+
+bool server_private_paths(std::vector<std::string> *paths) {
+  // Read once (at INSTALL, or at boot for an installed component): they do
+  // not change while mysqld runs, and later engine restarts come from SET
+  // GLOBAL, which holds the system variables' lock the reader takes. The
+  // first engine start reads them, so later ones never do.
+  static std::mutex lock;
+  static std::vector<std::string> known;
+  static bool done = false;
+  std::lock_guard<std::mutex> guard(lock);
+  if (!done) {
+    MYSQL_THD thd = nullptr;
+    // GLOBAL values are read through the current THD. None (a component
+    // manifest loads components before there is one): fail closed, workers
+    // would see plugin_dir and datadir.
+    if (mysql_service_mysql_current_thread_reader->get(&thd) || thd == nullptr)
+      return false;
+    for (const char *name : {"plugin_dir", "datadir"}) {
+      char buffer[PATH_MAX];
+      void *value = buffer;
+      size_t length = sizeof buffer - 1;
+      if (mysql_service_mysql_system_variable_reader->get(
+              thd, "GLOBAL", "mysql_server", name, &value, &length) ||
+          length == 0) {
+        known.clear();
+        return false;
+      }
+      known.emplace_back(static_cast<const char *>(value), length);
+    }
+    done = true;
+  }
+  *paths = known;
+  return true;
 }
 
 }  // namespace mle::component

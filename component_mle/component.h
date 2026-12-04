@@ -153,8 +153,6 @@ uint32_t max_workers();
 bool server_private_paths(std::vector<std::string> *paths);
 /** mle.package_dir (or its default); safe without locks (READONLY). */
 std::string package_dir();
-/** Whether the session's account has a global (dynamic) privilege. */
-bool has_global_privilege(MYSQL_THD thd, const char *privilege);
 /** mle.worker_cache_size, mle.worker_cache_timeout (seconds). */
 size_t worker_cache_size();
 uint32_t worker_cache_timeout();
@@ -162,12 +160,12 @@ int spin_us();
 int interrupt_grace_ms();
 /** Changes when spin_us() or interrupt_grace_ms() may have changed. */
 uint64_t timing_generation();
-/** SQL from routines (sql.cc): mle.sql_result_max, mle.sql_row_max,
+/** SQL from routines (SqlRunner, sql.h): mle.sql_result_max, mle.sql_row_max,
     mle.sql_statements_max, mle.sql_chunk_rows. */
 size_t sql_result_max();
 size_t sql_row_max();
 /** mle.debug_no_use_cursor (debug builds; false otherwise): prepared
-    statements without the "use_cursor" attribute (new_statement, sql.cc). */
+    statements without the "use_cursor" attribute (new_statement, sql_statements.cc). */
 bool debug_no_use_cursor();
 size_t sql_statements_max();
 /** mle.sql_statement_cache: the most kept statements per request (0: none). */

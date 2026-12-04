@@ -50,6 +50,7 @@
 #include <mysqld_error.h>
 
 #include "component_mle/component.h"
+#include "component_mle/privileges.h"
 
 extern REQUIRES_SERVICE_PLACEHOLDER(mysql_runtime_error);
 extern REQUIRES_SERVICE_PLACEHOLDER(mysql_runtime_warning);
@@ -75,7 +76,7 @@ using mle::Outcome;
 using mle::ResultMsg;
 using mle::Value;
 
-// ------------------------------------------------------------- libraries
+// ----------------------------------- statements that change libraries or accounts
 
 namespace {
 
@@ -224,6 +225,8 @@ void statement_ended(const char *sql_command) {
   if ((what & kChangesLibraries) != 0) library_epoch_changed();
   if ((what & kCreatesAccount) != 0) engine_account_created();
 }
+
+// ------------------------------------------------------------- requests' hooks
 
 namespace {
 
@@ -1498,86 +1501,7 @@ bool Session::set_settings(
   return true;
 }
 
-// ------------------------------------------------------------- server paths
-
-bool server_private_paths(std::vector<std::string> *paths) {
-  // Read once (at INSTALL, or at boot for an installed component): they do
-  // not change while mysqld runs, and later engine restarts come from SET
-  // GLOBAL, which holds the system variables' lock the reader takes. The
-  // first engine start reads them, so later ones never do.
-  static std::mutex lock;
-  static std::vector<std::string> known;
-  static bool done = false;
-  std::lock_guard<std::mutex> guard(lock);
-  if (!done) {
-    MYSQL_THD thd = nullptr;
-    // GLOBAL values are read through the current THD. None (a component
-    // manifest loads components before there is one): fail closed, workers
-    // would see plugin_dir and datadir.
-    if (mysql_service_mysql_current_thread_reader->get(&thd) || thd == nullptr)
-      return false;
-    for (const char *name : {"plugin_dir", "datadir"}) {
-      char buffer[PATH_MAX];
-      void *value = buffer;
-      size_t length = sizeof buffer - 1;
-      if (mysql_service_mysql_system_variable_reader->get(
-              thd, "GLOBAL", "mysql_server", name, &value, &length) ||
-          length == 0) {
-        known.clear();
-        return false;
-      }
-      known.emplace_back(static_cast<const char *>(value), length);
-    }
-    done = true;
-  }
-  *paths = known;
-  return true;
-}
-
-// ------------------------------------------------------------- privileges
-
-namespace {
-/** CREATE_<LANGUAGE>_ROUTINE for each language name (D-3; exp design note
-    63). CREATE_JS_ROUTINE is js_lang's too: LANGUAGE JS needs the same grant
-    whichever component runs it. */
-constexpr const char *kPrivileges[] = {"CREATE_JAVASCRIPT_ROUTINE", "CREATE_PYTHON_ROUTINE",
-                                       "CREATE_JAVA_ROUTINE", "CREATE_JS_ROUTINE",
-                                       "CREATE_CPYTHON_ROUTINE"};
-/** js_lang's privilege: never unregistered by MLE (the server removes a
-    dynamic privilege for every component that uses it). */
-constexpr const char *kSharedPrivilege = "CREATE_JS_ROUTINE";
-
-const char *privilege_of(const Routine &r) {
-  switch (r.language) {
-    case kJavaScript:
-      return kPrivileges[0];
-    case kPython:
-      return kPrivileges[1];
-    case kJs:
-      return kPrivileges[3];
-    case kCPython:
-      return kPrivileges[4];
-    default:  // JAVA; and TEST (debug builds), which registers no privilege of its own
-      return kPrivileges[2];
-  }
-}
-}  // namespace
-
-bool register_privileges() {
-  // An already registered privilege (js_lang's) registers as success.
-  for (const char *p : kPrivileges)
-    if (mysql_service_dynamic_privilege_register->register_privilege(
-            p, strlen(p)))
-      return true;
-  return false;
-}
-
-void unregister_privileges() {
-  for (const char *p : kPrivileges)
-    if (strcmp(p, kSharedPrivilege) != 0)
-      (void)mysql_service_dynamic_privilege_register->unregister_privilege(
-        p, strlen(p));
-}
+// ------------------------------------------------------------- libraries and mle_eval
 
 bool Session::parse_library(unsigned language, const std::string &name,
                             const std::string &body) {
@@ -1715,38 +1639,6 @@ std::optional<std::string> Session::eval(unsigned language,
   if (value) out += result.ret->as_text();
   if (out.empty() && !value) return std::nullopt;
   return out;
-}
-
-bool has_global_privilege(MYSQL_THD thd, const char *privilege) {
-  Security_context_handle sctx = nullptr;
-  if (mysql_service_mysql_thd_security_context->get(thd, &sctx)) return false;
-  return mysql_service_global_grants_check->has_global_grant(
-      sctx, privilege, strlen(privilege));
-}
-
-bool check_create_privilege(MYSQL_THD thd, const Routine &routine) {
-  mysql_cstring_with_length command{nullptr, 0};
-  if (mysql_service_mysql_thd_attributes->get(thd, "sql_command", &command) ||
-      command.str == nullptr) {
-    // Cannot tell whether this is a CREATE: refuse (fail closed).
-    my_error(ER_LANGUAGE_COMPONENT_INTERNAL, MYF(0));
-    return false;
-  }
-  // sql_statement_names (mysqld.cc): SQLCOM_CREATE_SPFUNCTION is
-  // "create_function" (a UDF is "create_udf").
-  const std::string cmd(command.str, command.length);
-  if (cmd != "create_procedure" && cmd != "create_function") return true;
-  Security_context_handle sctx = nullptr;
-  if (mysql_service_mysql_thd_security_context->get(thd, &sctx)) {
-    my_error(ER_LANGUAGE_COMPONENT_INTERNAL, MYF(0));  // not a grant matter
-    return false;
-  }
-  const char *privilege = privilege_of(routine);
-  if (mysql_service_global_grants_check->has_global_grant(sctx, privilege,
-                                                          strlen(privilege)))
-    return true;
-  my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), privilege);
-  return false;
 }
 
 }  // namespace mle::component

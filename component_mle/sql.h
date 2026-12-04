@@ -40,7 +40,7 @@
   Results (§10.3). The server buffers a statement's whole result (at most
   mle.sql_result_max bytes); a prepared statement on a server whose
   statement service lacks the "use_cursor" attribute is read through a
-  cursor instead, rows up to mle.sql_row_max (new_statement in sql.cc). The
+  cursor instead, rows up to mle.sql_row_max (new_statement in sql_statements.cc). The
   result goes to the worker in batches of at most max_rows (or
   mle.sql_chunk_rows) rows. A batch is written straight into
   the mailbox arena from the server's rows, so a batch of several rows is

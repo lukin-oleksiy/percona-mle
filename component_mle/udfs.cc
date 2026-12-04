@@ -61,6 +61,7 @@
 #include "component_mle/engine.h"
 #include "component_mle/component.h"
 #include "component_mle/session.h"
+#include "component_mle/privileges.h"
 
 extern REQUIRES_SERVICE_PLACEHOLDER(udf_registration);
 extern REQUIRES_SERVICE_PLACEHOLDER(mysql_udf_metadata);
