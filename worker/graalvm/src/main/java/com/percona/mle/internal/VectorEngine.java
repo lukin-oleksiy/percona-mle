@@ -655,7 +655,7 @@ public final class VectorEngine {
       id = new long[m];
       for (int i = 0; i < m; i++) id[i] = ids[index[i]];
     }
-    return LibraryAccess.matches(index, score, id, metric == EUCLIDEAN);
+    return new Matches(index, score, id, metric == EUCLIDEAN);
   }
 
   // ------------------------------------------------ every score (exp note 53)

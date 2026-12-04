@@ -488,7 +488,7 @@ TEST_F(MleJavaWorker, CompileAndEntryErrors) {
   EXPECT_EQ(prepare(*s_host, 308, "F.f",
                     "import com.percona.mle.internal.*;\n"
                     "public class F { public static String f() { return "
-                    "LibraryAccess.class.getName(); } }",
+                    "GuestVectors.class.getName(); } }",
                     {}, type(Tag::kString), &res),
             u(Outcome::kGuestError));
   EXPECT_NE(error_of(res).find("does not exist"), std::string::npos) << error_of(res);

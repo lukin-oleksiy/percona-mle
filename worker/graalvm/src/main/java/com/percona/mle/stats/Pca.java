@@ -18,7 +18,6 @@
 package com.percona.mle.stats;
 
 import com.percona.mle.internal.GuestVectors;
-import com.percona.mle.internal.LibraryAccess;
 import com.percona.mle.internal.VectorEngine;
 import com.percona.mle.vectors.VectorSet;
 import com.percona.mle.vectors.Vectors;
@@ -40,10 +39,6 @@ public final class Pca {
   private final double[] variance, ratio, mean;
   private final String[] names;
   private final long n;
-
-  static {
-    LibraryAccess.register((LibraryAccess.PcaMaker) Pca::ofRows);
-  }
 
   private Pca(double[][] components, double[] variance, double[] ratio, double[] mean, String[] names, long n) {
     this.components = components;
@@ -116,11 +111,10 @@ public final class Pca {
   }
 
   /**
-   * Rows of float vectors: chunks of rows transposed and centred, their Gram matrices summed. Not
-   * API: routines use {@link com.percona.mle.vectors.Vectors#pca} and {@link
-   * com.percona.mle.vectors.VectorSet#pca}, which reach it through {@link LibraryAccess}.
+   * The principal components of rows of float vectors, as {@code Vectors.pca} and {@code
+   * VectorSet.pca}: chunks of rows transposed and centred, their Gram matrices summed.
    */
-  private static Pca ofRows(float[][] rows, int k) {
+  public static Pca ofRows(float[][] rows, int k) {
     int n = rows.length;
     if (n < 2) throw new IllegalArgumentException("PCA needs at least 2 vectors, not " + n);
     int d = VectorEngine.dimension(rows);

@@ -19,7 +19,6 @@ package com.percona.mle.vectors;
 
 import com.percona.mle.api.Mle;
 import com.percona.mle.internal.GuestVectors;
-import com.percona.mle.internal.LibraryAccess;
 import com.percona.mle.internal.VectorEngine;
 import com.percona.mle.sql.Row;
 import com.percona.mle.stats.Pca;
@@ -582,7 +581,7 @@ public final class VectorSet {
 
   /** The principal components of the set's vectors ({@link Pca}): k directions of the largest variance. */
   public Pca pca(int k) {
-    return LibraryAccess.pcaOfRows(rows, k);
+    return Pca.ofRows(rows, k);
   }
 
   /**

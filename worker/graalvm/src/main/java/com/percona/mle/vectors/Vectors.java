@@ -18,7 +18,6 @@
 package com.percona.mle.vectors;
 
 import com.percona.mle.internal.GuestVectors;
-import com.percona.mle.internal.LibraryAccess;
 import com.percona.mle.internal.VectorEngine;
 import com.percona.mle.stats.Pca;
 
@@ -443,7 +442,7 @@ public final class Vectors {
   /** The principal components of rows of vectors ({@link Pca}): k directions of the largest variance. */
   public static Pca pca(float[][] rows, int k) {
     if (rows == null) throw new IllegalArgumentException("the rows must not be null");
-    return LibraryAccess.pcaOfRows(rows, k);
+    return Pca.ofRows(rows, k);
   }
 
   /** {@link #pca(float[][], int)} for JavaScript or Python rows. */

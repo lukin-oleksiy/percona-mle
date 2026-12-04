@@ -18,7 +18,6 @@
 package com.percona.mle.vectors;
 
 import com.percona.mle.internal.GuestVectors;
-import com.percona.mle.internal.LibraryAccess;
 
 /**
  * The best rows for one query ({@link Vectors}, {@link VectorSet}), best first: the rows'
@@ -41,12 +40,17 @@ public final class Matches {
     this(index, score, ids, false);
   }
 
-  // The engine's results are made with the constructor below (LibraryAccess.matches): not API.
-  static {
-    LibraryAccess.register((LibraryAccess.MatchesMaker) Matches::new);
-  }
-
-  Matches(int[] index, float[] score, long[] ids, boolean distance) {
+  /**
+   * A result over a set: match i is row index[i] of the set, with score score[i] and id ids[i] (ids
+   * is null when the set has none); distance: the scores are distances (lower is better). The arrays
+   * are kept, not copied: the vector engine builds its results with this. Routines use {@link #of}.
+   */
+  public Matches(int[] index, float[] score, long[] ids, boolean distance) {
+    if (index == null || score == null) throw new IllegalArgumentException("index and score must not be null");
+    if (index.length != score.length)
+      throw new IllegalArgumentException(index.length + " indexes but " + score.length + " scores");
+    if (ids != null && ids.length != index.length)
+      throw new IllegalArgumentException(index.length + " indexes but " + ids.length + " ids");
     this.index = index;
     this.score = score;
     this.ids = ids;

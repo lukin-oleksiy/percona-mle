@@ -483,27 +483,33 @@ TEST_F(MlePolyglotWorker, CrossLanguage) {
       << error_of(res);
   ASSERT_EQ(s_host->call(605, {}, &res), 0u) << error_of(res);
   EXPECT_EQ(*res.ret, Value::f64(11));
-  // The members the engine and the other package use are not public (LibraryAccess): a guest can
-  // neither build a Matches unchecked nor call Pca.ofRows; it uses Matches.of and Vectors.pca.
+  // The members the engine and the other package use are public, and check what they are given:
+  // the Matches constructor refuses arrays of different lengths; Pca.ofRows is Vectors.pca.
   ASSERT_EQ(prepare(*s_host, 606, "js", "f",
                     "function f() { const M = Java.type('com.percona.mle.vectors.Matches');"
-                    " try { new M([5], [1.0], [7], false); return 'constructed'; }"
-                    " catch (e) { return 'refused'; } }",
+                    " const m = new M(Java.to([5], 'int[]'), Java.to([1.5], 'float[]'),"
+                    " Java.to([7], 'long[]'), false);"
+                    " let bad = 'constructed';"
+                    " try { new M(Java.to([5, 6], 'int[]'), Java.to([1.5], 'float[]'), null, false); }"
+                    " catch (e) { bad = 'refused'; }"
+                    " return m.index(0) + ' ' + m.id(0) + ' ' + bad; }",
                     {}, type(Tag::kString), &res),
             0u)
       << error_of(res);
   ASSERT_EQ(s_host->call(606, {}, &res), 0u) << error_of(res);
-  EXPECT_EQ(*res.ret, Value::string("refused"));
+  EXPECT_EQ(*res.ret, Value::string("5 7 refused"));
   ASSERT_EQ(prepare(*s_host, 607, "js", "f",
                     "function f() { const P = Java.type('com.percona.mle.stats.Pca');"
                     " const V = Java.type('com.percona.mle.vectors.Vectors');"
-                    " const p = V.pca([[1, 2], [2, 4], [3, 7]], 1);"
-                    " return typeof P.ofRows + ' ' + p.components().length; }",
+                    " const rows = [[1, 2], [2, 4], [3, 7]];"
+                    " const a = P.ofRows(Java.to(rows, 'float[][]'), 1).components()[0];"
+                    " const b = V.pca(rows, 1).components()[0];"
+                    " return a.length + ' ' + (a[0] === b[0] && a[1] === b[1]); }",
                     {}, type(Tag::kString), &res),
             0u)
       << error_of(res);
   ASSERT_EQ(s_host->call(607, {}, &res), 0u) << error_of(res);
-  EXPECT_EQ(*res.ret, Value::string("undefined 1"));
+  EXPECT_EQ(*res.ret, Value::string("2 true"));
 }
 
 TEST_F(MlePolyglotWorker, NumpyInPythonAndFromJava) {
