@@ -83,10 +83,14 @@ The same call as a sequence (JVM worker, one SQL statement from the routine, no 
 ```mermaid
 sequenceDiagram
   participant C as Client
-  participant S as mysqld
+  box rgba(59, 130, 246, 0.1) mysqld
+  participant S as server
   participant M as component_mle<br/>Session / SqlRunner
   participant H as libmle_host<br/>mle::Worker
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as worker (JVM)<br/>Mailbox → Dispatcher → Polyglot
+  end
   C->>S: CALL p(1)
   S->>M: Services::execute → Session::execute
   M->>H: Session::prepared_worker

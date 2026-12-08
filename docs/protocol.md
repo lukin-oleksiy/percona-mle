@@ -468,25 +468,31 @@ consistent ones of §4.2.
 
 ```mermaid
 sequenceDiagram
+  box rgba(59, 130, 246, 0.1) mysqld
   participant H as Host
+  end
+  box rgba(245, 158, 11, 0.15) shared memory
   participant R as Region
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as Worker
+  end
   Note over W: WAIT: polls to_w with acquire loads
   H->>R: body (inline or arena), then header in the host line
-  rect rgb(255, 243, 205)
+  rect rgba(245, 158, 11, 0.15)
   H->>R: store to_w = W + 1 (seq_cst): the post
   H->>R: load w_sleep (seq_cst): 0, so no FUTEX_WAKE
   end
   W->>R: load to_w (acquire): differs from seen
   Note over H,W: turn passed: host WAIT, worker HOLD
   Note over H: polls to_h, then sleeps
-  rect rgb(255, 243, 205)
+  rect rgba(245, 158, 11, 0.15)
   H->>R: store h_sleep = 1 (seq_cst)
   H->>R: load to_h (seq_cst): equals seen
   end
   H->>H: FUTEX_WAIT on to_h, expected seen
   W->>R: body, then header in the worker line
-  rect rgb(255, 243, 205)
+  rect rgba(245, 158, 11, 0.15)
   W->>R: store to_h = H + 1 (seq_cst): the post
   W->>R: load h_sleep (seq_cst): 1
   end
@@ -2094,8 +2100,12 @@ what it finds.
 
 ```mermaid
 sequenceDiagram
+  box rgba(59, 130, 246, 0.1) mysqld
   participant H as Host
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as Worker
+  end
   W->>H: READY OK (depth 0, seq 0)
   H->>W: OPTIONS (seq 1)
   W->>H: RESULT OK (seq 1)
@@ -2109,8 +2119,12 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
+  box rgba(59, 130, 246, 0.1) mysqld
   participant H as Host
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as Worker
+  end
   H->>W: CALL (seq 5, depth 0)
   W->>H: SQL EXECUTE id 1 "SELECT ..."
   H->>W: SQL_RESULT ROWS more=1 (id 1: ROWS)
@@ -2123,8 +2137,12 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
+  box rgba(59, 130, 246, 0.1) mysqld
   participant H as Host
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as Worker
+  end
   H->>W: CALL p (seq 9, depth 0)
   W->>H: SQL EXECUTE "CALL q(1)" (depth 0)
   Note over H: q is a procedure of this worker, not yet prepared
@@ -2142,8 +2160,12 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
+  box rgba(59, 130, 246, 0.1) mysqld
   participant H as Host
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as Worker
+  end
   W->>H: RESULT chunk 1 (len = arena, MORE)
   H->>W: CONTINUE (same depth, seq)
   W->>H: RESULT chunk 2 (len = arena, MORE)
@@ -2156,8 +2178,12 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant K as KILL
+  box rgba(59, 130, 246, 0.1) mysqld
   participant H as Host
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as Worker
+  end
   H->>W: CALL outer (seq 4, depth 0)
   W->>H: SQL "CALL nap()"
   H->>W: CALL nap (seq 4, depth 1)
@@ -2178,8 +2204,12 @@ ended the worker; the client is told "interrupted" either way.
 
 ```mermaid
 sequenceDiagram
+  box rgba(59, 130, 246, 0.1) mysqld
   participant H as Host
+  end
+  box rgba(34, 197, 94, 0.12) worker process
   participant W as Worker
+  end
   H->>W: CALL (seq 6)
   W->>H: SQL EXECUTE id 1 "INSERT ..."
   H->>W: SQL_RESULT ERROR 1062 '23000' "Duplicate entry ..." error_id 1
