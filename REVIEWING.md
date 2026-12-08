@@ -26,21 +26,42 @@ claims to check against the code, not as facts.
 
 ## 2. The processes
 
-```
-mysqld
- └─ component_mle  (component_mle/)       routines, sessions, SQL from routines, sysvars, UDFs
-     └─ libmle_host (host/, include/mle/)  the host side of the protocol; client of the launcher
-          │  socket (shared/launcher_protocol.h)
-          ▼
-     mle_launcher  (launcher/)             one per server; clone3 into a cgroup leaf, rlimits, Landlock,
-          │                                 warm pools; reaps workers, reports exits and OOM kills
-          ▼  exec
-     worker process, one per session, principal (§1: a pair of accounts) and kind; kept after
-     the session for a later one of the same principal (engine_reuse_worker):
-       mle_worker          (worker/graalvm/: main.cc + Java: src/main/java)     JVM: GraalJS, GraalPy, Java
-       mle_cpython_worker  (worker/cpython/)                                   CPython
-       mle_v8_worker       (worker/v8/)                                        V8 (libnode)
-       each installs its seccomp filter (worker/common/seccomp.cc) before any guest code
+```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 400
+---
+flowchart LR
+  subgraph MY["mysqld"]
+    direction TB
+    CM["<b>component_mle</b> (component_mle/)<br/>routines, sessions, SQL from routines,<br/>sysvars, UDFs"]
+    HL["<b>libmle_host</b> (host/, include/mle/)<br/>the host side of the protocol;<br/>client of the launcher"]
+    CM --> HL
+  end
+  L["<b>mle_launcher</b> (launcher/)<br/>one per server; clone3 into a cgroup leaf,<br/>rlimits, Landlock, warm pools;<br/>reaps workers, reports exits and OOM kills"]
+  subgraph WK["worker processes"]
+    direction TB
+    WN["one per session, principal (§1) and kind;<br/>kept for a later session of the same principal<br/>(engine_reuse_worker)"]
+    J["<b>mle_worker</b> (worker/graalvm/:<br/>main.cc + Java in src/main/java)<br/>JVM: GraalJS, GraalPy, Java"]
+    P["<b>mle_cpython_worker</b> (worker/cpython/)<br/>CPython"]
+    V["<b>mle_v8_worker</b> (worker/v8/)<br/>V8 (libnode)"]
+    SC["each installs its seccomp filter<br/>(worker/common/seccomp.cc) before any guest code"]
+    WN ~~~ J ~~~ P ~~~ V ~~~ SC
+  end
+  MY -->|"socket<br/>(shared/launcher_protocol.h)"| L
+  L -->|"clone3, exec"| WK
+  MY <==>|"mailbox (§3, §4),<br/>control socket (§6), pidfd"| WK
+  classDef host fill:#dbeafe,stroke:#1d4ed8,color:#000
+  classDef worker fill:#dcfce7,stroke:#15803d,color:#000
+  classDef infra fill:#fef3c7,stroke:#b45309,color:#000
+  classDef fixed fill:#f3f4f6,stroke:#6b7280,color:#000
+  class CM,HL host
+  class J,P,V worker
+  class L infra
+  class WN,SC fixed
+  style MY fill:#3b82f61a,stroke:#1d4ed8
+  style WK fill:#22c55e1f,stroke:#15803d
 ```
 
 The host and a worker share one memory region (the mailbox: a header, statistics and an arena; §3) and take turns
