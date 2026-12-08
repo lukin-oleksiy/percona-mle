@@ -298,6 +298,11 @@ Blue fields are written by the host, green ones by the worker, grey ones
 by the launcher or by nobody; the arena by the side whose turn it is.
 
 ```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 400
+---
 flowchart TB
   subgraph HDR["header, 4096 bytes"]
     direction TB
