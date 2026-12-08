@@ -302,8 +302,11 @@ by the launcher or by nobody; the arena by the side whose turn it is.
 config:
   flowchart:
     wrappingWidth: 400
+    rankSpacing: 14
 ---
-flowchart TB
+flowchart LR
+  subgraph REG["region: memfd, mapped by host and worker"]
+  direction TB
   subgraph HDR["header, 4096 bytes"]
     direction TB
     L0["<b>0</b> line 0, 64 bytes<br/>launcher, once<br/>magic 0, version 4,<br/>region_size 8,<br/>arena_size 16"]
@@ -318,10 +321,10 @@ flowchart TB
     L0 ~~~ HL ~~~ WL ~~~ WS ~~~ HS ~~~ R5 ~~~ ST ~~~ R6 ~~~ RS
   end
   AR["<b>4096</b> arena<br/>arena_size bytes<br/>written by the side<br/>whose turn it is"]
-  RS ~~~ AR
-  LN["inside a line, §5.1<br/>word 0, op 4, status 5,<br/>flags 6, depth 7, len 8,<br/>total_len 12, call_seq 16,<br/>inline body 24 to 63"]
-  HL -.- LN
-  WL -.- LN
+  HDR ~~~ AR
+  end
+  LN["inside the host line<br/>and the worker line, §5.1<br/>word 0, op 4, status 5,<br/>flags 6, depth 7, len 8,<br/>total_len 12, call_seq 16,<br/>inline body 24 to 63"]
+  REG -.- LN
   classDef host fill:#dbeafe,stroke:#1d4ed8,color:#000
   classDef worker fill:#dcfce7,stroke:#15803d,color:#000
   classDef fixed fill:#f3f4f6,stroke:#6b7280,color:#000
@@ -330,6 +333,8 @@ flowchart TB
   class WL,WS,ST worker
   class L0,R5,R6,RS,LN fixed
   class AR arena
+  style REG fill:none,stroke:#6b7280,stroke-dasharray:4 3
+  style HDR fill:#6b72801a,stroke:#6b7280
 ```
 
 ### 3.1 Worker statistics
