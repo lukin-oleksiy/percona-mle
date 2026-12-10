@@ -41,7 +41,7 @@
 # and PYTHON, the CPython worker CPYTHON, the V8 worker JS.
 
 # A release candidate is 0.1.0~rc1: "~" sorts before the release in dpkg and RPM (0.1.0~rc1 < 0.1.0).
-SET(MLE_VERSION "0.1.0~rc1" CACHE STRING "Version of the Percona MLE packages")
+SET(MLE_VERSION "0.1.0~rc2" CACHE STRING "Version of the Percona MLE packages")
 SET(MLE_PACKAGE_RELEASE "1" CACHE STRING "Release of the Percona MLE packages")
 
 # The server version the component was built against: the packages need that server line.
